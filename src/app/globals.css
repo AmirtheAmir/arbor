@@ -1,7 +1,41 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-crim-500: #fa0542;
+  --color-crim-500-32: rgb(255 10 71 / 32%);
+  --color-crim-800: #a0032a;
+  --color-violet-1300: #1d010c;
+  --color-violet-1200: #300213;
+  --color-violet-1000: #44041b;
+  --color-violet-900: #610527;
+}
+
+@utility font-h7 {
+  font-family: var(--font-tektur), sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 124%;
+  letter-spacing: 0.01em;
+}
+
+@utility font-h8 {
+  font-family: var(--font-tektur), sans-serif;
+  font-size: 14.22px;
+  font-weight: 500;
+  line-height: 124%;
+  letter-spacing: -0.01em;
+}
+
+@utility font-h9 {
+  font-family: var(--font-tektur), sans-serif;
+  font-size: 12.64px;
+  font-weight: 600;
+  line-height: 130%;
+  letter-spacing: -0.01em;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-tektur), sans-serif;
 }
 
