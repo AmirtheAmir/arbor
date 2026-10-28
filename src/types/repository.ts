@@ -22,3 +22,39 @@ export interface RepositoryData {
   url: string;
   updatedAt: string;
 }
+
+export interface GitHubTreeEntry {
+  path: string;
+  type: "blob" | "tree" | "commit";
+  sha: string;
+}
+
+export interface GitHubTreeResponse {
+  sha: string;
+  tree: GitHubTreeEntry[];
+  truncated: boolean;
+}
+
+export interface RepositoryTreeItem {
+  name: string;
+  path: string;
+  type: "file" | "directory";
+  sha: string;
+  isSubmodule?: boolean;
+}
+
+export interface RepositoryTree {
+  sha: string;
+  items: RepositoryTreeItem[];
+}
+
+export interface LoadedRepository {
+  repository: RepositoryData;
+  tree: RepositoryTree;
+}
+
+export type RepositoryInputState =
+  | { status: "idle"; url: string }
+  | { status: "loading"; url: string; startedAt: number; progress: number }
+  | { status: "success"; url: string; loadedRepository: LoadedRepository }
+  | { status: "error"; url: string; error: string };
