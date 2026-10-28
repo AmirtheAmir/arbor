@@ -1,6 +1,11 @@
 .input {
   color-scheme: dark;
+  color: var(--color-crim-500);
   box-shadow: 0 0 0 1000px var(--color-violet-1200) inset;
+}
+
+.loaded {
+  color: var(--color-crim-500-32);
 }
 
 .input:-webkit-autofill,
@@ -9,4 +14,10 @@
   -webkit-text-fill-color: var(--color-crim-500);
   -webkit-box-shadow: 0 0 0 1000px var(--color-violet-1200) inset;
   caret-color: var(--color-crim-500);
+}
+
+.loaded:-webkit-autofill,
+.loaded:-webkit-autofill:hover,
+.loaded:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-crim-500-32);
 }

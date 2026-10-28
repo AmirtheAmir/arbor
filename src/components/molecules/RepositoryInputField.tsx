@@ -24,7 +24,7 @@ export function RepositoryInputField({
         onChange={(event) => onChange(event.target.value)}
         readOnly={buttonState !== "default"}
         placeholder="GitHub URL"
-        className={`${styles.input} font-h7 min-w-0 flex-1 w-full border border-violet-1200 bg-violet-1200 px-2 py-2.5 text-crim-500 outline-none placeholder:text-crim-500-32 focus-visible:border-violet-900 transition-color duration-300`}
+        className={`${styles.input} ${buttonState === "clear" ? styles.loaded : ""} font-h7 min-w-0 flex-1 w-full border border-violet-1200 bg-violet-1200 px-2 py-2.5 outline-none placeholder:text-crim-500-32 focus-visible:border-violet-900 transition-color duration-300`}
       />
       <VisualizeButton state={buttonState} onClear={onClear} />
     </div>
