@@ -16,8 +16,10 @@ const PROGRESS_STEP = 5;
 export function RepositoryInput() {
   const [state, setState] = useState<RepositoryInputState>(handleClear);
   const loading = state.status === "loading";
+  const loadedRepository =
+    state.status === "success" ? state.loadedRepository : null;
   const repository =
-    state.status === "success" ? state.loadedRepository.repository : null;
+    loadedRepository?.repository ?? null;
   const progress = loading
     ? state.progress
     : state.status === "success"
@@ -88,8 +90,9 @@ export function RepositoryInput() {
   }
 
   return (
-    <div className="w-[min(355px,calc(100vw-96px))]">
-      <form onSubmit={handleSubmit}>
+    <div className="flex h-full min-h-0 w-[min(445px,calc(100vw-96px))] flex-col">
+      <h1 className="shrink-0 font-h1 uppercase text-text-primary">Arbor</h1>
+      <form onSubmit={handleSubmit} className="mt-4 shrink-0">
         <RepositoryInputField
           value={state.url}
           onChange={handleInputChange}
@@ -98,16 +101,16 @@ export function RepositoryInput() {
         />
       </form>
       {(loading || repository) && (
-        <div className="mt-4 grid">
+        <div className="mt-8 grid min-h-0 flex-1">
           <div
             aria-hidden={!loading}
-            className={`col-start-1 row-start-1 transition-opacity duration-300 ${loading ? "opacity-100" : "opacity-0"}`}
+            className={`col-start-1 row-start-1 ${loading ? "opacity-100" : "opacity-0"} transition-opacity duration-300`}
           >
             <LoadingBar progress={progress} />
           </div>
-          {repository && (
-            <div className={`${styles.overview} col-start-1 row-start-1`}>
-              <RepositoryOverview repository={repository} />
+          {loadedRepository && (
+            <div className={`col-start-1 row-start-1 min-h-0 ${styles.overview}`}>
+              <RepositoryOverview loadedRepository={loadedRepository} />
             </div>
           )}
         </div>

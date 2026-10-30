@@ -1,16 +1,16 @@
-import type { RepositoryData } from "@/types/repository";
+import { RepositoryDetail } from "@/components/organisms/RepositoryDetail";
+import { RepositoryInformation } from "@/components/organisms/RepositoryInformation";
+import type { LoadedRepository } from "@/types/repository";
 
 interface RepositoryOverviewProps {
-  repository: RepositoryData;
+  loadedRepository: LoadedRepository;
 }
 
-export function RepositoryOverview({ repository }: RepositoryOverviewProps) {
+export function RepositoryOverview({ loadedRepository }: RepositoryOverviewProps) {
   return (
-    <section aria-label="Repository overview" className="text-crim-500">
-      <h2 className="font-h7 break-words">{repository.fullName}</h2>
-      {repository.description && (
-        <p className="font-h8 mt-2 break-words">{repository.description}</p>
-      )}
-    </section>
+    <div className="flex h-full min-h-0 w-full flex-col gap-8">
+      <RepositoryInformation repository={loadedRepository.repository} />
+      <RepositoryDetail tree={loadedRepository.tree} techStack={loadedRepository.techStack} />
+    </div>
   );
 }

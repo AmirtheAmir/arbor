@@ -1,7 +1,7 @@
 import { LoadingBarSegment } from "@/components/atoms/LoadingBarSegment";
 import { LoadingPercentage } from "@/components/atoms/LoadingPercentage";
 
-const SEGMENT_COUNT = 20;
+const SEGMENT_COUNT = 23;
 
 interface LoadingBarProps {
   progress: number;
@@ -17,7 +17,7 @@ export function LoadingBar({ progress }: LoadingBarProps) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={progress}
-      className="flex items-center gap-1"
+      className="flex items-center gap-0.5"
     >
       <LoadingPercentage value={progress} />
       <div className="flex gap-1" aria-hidden="true">

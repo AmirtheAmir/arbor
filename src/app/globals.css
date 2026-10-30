@@ -1,41 +1,52 @@
 @import "tailwindcss";
 
 @theme {
-  --color-crim-500: #fa0542;
-  --color-crim-500-32: rgb(255 10 71 / 32%);
-  --color-crim-800: #a0032a;
-  --color-violet-1300: #1d010c;
-  --color-violet-1200: #300213;
-  --color-violet-1000: #44041b;
-  --color-violet-900: #610527;
+  --color-crim-600: #d11036;
+  --color-cream-700: #d4b99b;
+  --color-cream-900: #e3d2bf;
+  --color-cream-1000: #eadccd;
+  --color-cream-1100: #f0e6db;
+  --color-cream-1300: #f9f5f1;
+
+  --color-background-primary: var(--color-cream-1300);
+  --color-background-secondary: var(--color-cream-1100);
+  --color-background-hover: var(--color-crim-600);
+  --color-text-primary: var(--color-crim-600);
+  --color-text-inactive-primary: var(--color-cream-900);
+  --color-text-inactive-secondary: var(--color-cream-1000);
+  --color-text-inverse-primary: var(--color-cream-1300);
+  --color-text-inverse-secondary: var(--color-cream-700);
+  --color-stroke-primary: var(--color-cream-1000);
+  --color-stroke-default-inactive: var(--color-cream-900);
+  --color-stroke-default-active: var(--color-crim-600);
+}
+
+@utility font-h1 {
+  font-family: var(--font-rajdhani), sans-serif;
+  font-size: 46.19px;
+  font-weight: 700;
+  line-height: 100%;
+  letter-spacing: -0.03em;
 }
 
 @utility font-h7 {
-  font-family: var(--font-tektur), sans-serif;
+  font-family: var(--font-rajdhani), sans-serif;
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 124%;
+  letter-spacing: 0.005em;
+}
+
+@utility font-h8 {
+  font-family: var(--font-rajdhani), sans-serif;
+  font-size: 14.22px;
+  font-weight: 600;
   line-height: 124%;
   letter-spacing: 0.01em;
 }
 
-@utility font-h8 {
-  font-family: var(--font-tektur), sans-serif;
-  font-size: 14.22px;
-  font-weight: 500;
-  line-height: 124%;
-  letter-spacing: -0.01em;
-}
-
-@utility font-h9 {
-  font-family: var(--font-tektur), sans-serif;
-  font-size: 12.64px;
-  font-weight: 600;
-  line-height: 130%;
-  letter-spacing: -0.01em;
-}
-
 body {
   margin: 0;
-  font-family: var(--font-tektur), sans-serif;
+  font-family: var(--font-rajdhani), sans-serif;
 }
 

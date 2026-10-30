@@ -13,7 +13,6 @@ export async function fetchRepositoryTree(
     `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`,
     { headers: { Accept: "application/vnd.github+json" } },
   );
-  // this will tell the github to Give me the files and folders belonging to this repository's default branch.
 
   if (!response.ok) {
     throw new Error(`GitHub tree request failed (${response.status}).`);
@@ -21,7 +20,6 @@ export async function fetchRepositoryTree(
 
   const data = (await response.json()) as GitHubTreeResponse;
 
-  // A truncated response is only part of the repository, so it cannot be used as a complete tree.
   if (data.truncated === true) {
     throw new Error(`GitHub returned a truncated file tree for ${owner}/${name}.`);
   }
@@ -44,7 +42,6 @@ export async function fetchRepositoryTree(
       path: entry.path,
       type: entry.type === "blob" ? "file" : "directory",
       sha: entry.sha,
-      // A submodule is a directory-like entry whose contents live in another repository.
       ...(entry.type === "commit" && { isSubmodule: true }),
     };
   });

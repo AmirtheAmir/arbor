@@ -6,7 +6,7 @@ export function LoadingBarSegment({ filled }: LoadingBarSegmentProps) {
   return (
     <span
       aria-hidden="true"
-      className={`h-7 w-3 shrink-0 bg-crim-500 ${filled ? "visible" : "invisible"}`}
+      className={`h-7 w-3.5 shrink-0 ${filled ? "visible" : "invisible"} bg-background-hover`}
     />
   );
 }

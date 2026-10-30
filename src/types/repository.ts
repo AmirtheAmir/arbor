@@ -48,9 +48,30 @@ export interface RepositoryTree {
   items: RepositoryTreeItem[];
 }
 
+export type Technology =
+  | "React"
+  | "Next.js"
+  | "Vue"
+  | "Angular"
+  | "Svelte"
+  | "TypeScript"
+  | "Tailwind CSS"
+  | "Vite";
+
+export interface TechStack {
+  technologies: Technology[];
+  dependencyCount: number | null;
+}
+
+export interface PackageManifest {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+}
+
 export interface LoadedRepository {
   repository: RepositoryData;
   tree: RepositoryTree;
+  techStack: TechStack;
 }
 
 export type RepositoryInputState =

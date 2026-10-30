@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Tektur } from "next/font/google";
+import { Rajdhani } from "next/font/google";
 import "./globals.css";
 
-const tektur = Tektur({
-  variable: "--font-tektur",
+const rajdhani = Rajdhani({
+  variable: "--font-rajdhani",
+  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   display: "swap",
 });
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={tektur.variable}>
+    <html lang="en" className={rajdhani.variable}>
       <head>
         <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
       </head>
