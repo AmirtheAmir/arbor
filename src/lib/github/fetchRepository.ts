@@ -14,7 +14,6 @@ export function parseGitHubRepositoryUrl(value: string) {
   const name = parts[1]?.replace(/\.git$/i, "");
 
   if (
-    !["http:", "https:"].includes(url.protocol) ||
     !["github.com", "www.github.com"].includes(url.hostname.toLowerCase()) ||
     url.username ||
     url.password ||
@@ -45,19 +44,10 @@ export async function fetchRepository(
   }
 
   const repository = (await response.json()) as GitHubRepositoryResponse;
-  const selected: RepositoryData = {
+  return {
     name: repository.name,
     owner: repository.owner.login,
-    fullName: repository.full_name,
-    primaryLanguage: repository.language,
     defaultBranch: repository.default_branch,
     visibility: repository.visibility,
-    url: repository.html_url,
-    updatedAt: repository.updated_at,
   };
-
-  console.log("GitHub repository API response:", repository);
-  console.log("Arbor repository fields:", selected);
-
-  return selected;
 }

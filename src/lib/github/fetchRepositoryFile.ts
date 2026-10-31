@@ -6,8 +6,8 @@ interface GitHubBlobResponse {
 }
 
 export async function fetchRepositoryFile(
-  repository: RepositoryData,
-  file: RepositoryTreeItem,
+  repository: Pick<RepositoryData, "owner" | "name">,
+  file: Pick<RepositoryTreeItem, "path" | "type" | "sha">,
 ): Promise<string> {
   if (file.type !== "file") {
     throw new Error(`${file.path} is not a file.`);
@@ -19,7 +19,9 @@ export async function fetchRepositoryFile(
   );
 
   if (!response.ok) {
-    throw new Error(`GitHub file request failed for ${file.path} (${response.status}).`);
+    const details = (await response.json().catch(() => null)) as { message?: string } | null;
+    const reason = details?.message ? `: ${details.message}` : ".";
+    throw new Error(`GitHub file request failed for ${file.path} (${response.status})${reason}`);
   }
 
   const blob = (await response.json()) as GitHubBlobResponse;

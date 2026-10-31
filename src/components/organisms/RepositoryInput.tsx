@@ -6,20 +6,18 @@ import { RepositoryOverview } from "@/components/organisms/RepositoryOverview";
 import type { VisualizeButtonState } from "@/components/atoms/VisualizeButton";
 import { parseGitHubRepositoryUrl } from "@/lib/github/fetchRepository";
 import { loadRepository } from "@/lib/github/loadRepository";
-import { handleClear, handleError } from "@/lib/github/repositoryStateHandlers";
 import type { RepositoryInputState } from "@/types/repository";
 import styles from "./RepositoryInput.module.css";
 
 const MINIMUM_LOADING_MS = 3000;
 const PROGRESS_STEP = 5;
+const INITIAL_STATE: RepositoryInputState = { status: "idle", url: "" };
 
 export function RepositoryInput() {
-  const [state, setState] = useState<RepositoryInputState>(handleClear);
+  const [state, setState] = useState<RepositoryInputState>(INITIAL_STATE);
   const loading = state.status === "loading";
   const loadedRepository =
     state.status === "success" ? state.loadedRepository : null;
-  const repository =
-    loadedRepository?.repository ?? null;
   const progress = loading
     ? state.progress
     : state.status === "success"
@@ -29,7 +27,7 @@ export function RepositoryInput() {
 
   const buttonState: VisualizeButtonState = loading
     ? "loading"
-    : repository
+    : loadedRepository
       ? "clear"
       : "default";
 
@@ -73,8 +71,8 @@ export function RepositoryInput() {
     try {
       const loadedRepository = await loadRepository(parsed.owner, parsed.name);
       outcome = { status: "success", url: submittedUrl, loadedRepository };
-    } catch (cause) {
-      outcome = handleError(submittedUrl, cause);
+    } catch {
+      outcome = { status: "error", url: submittedUrl };
     } finally {
       const remaining = MINIMUM_LOADING_MS - (Date.now() - startedAt);
       if (remaining > 0) {
@@ -97,10 +95,10 @@ export function RepositoryInput() {
           value={state.url}
           onChange={handleInputChange}
           buttonState={buttonState}
-          onClear={() => setState(handleClear())}
+          onClear={() => setState(INITIAL_STATE)}
         />
       </form>
-      {(loading || repository) && (
+      {(loading || loadedRepository) && (
         <div className="mt-8 grid min-h-0 flex-1">
           <div
             aria-hidden={!loading}

@@ -6,7 +6,7 @@ import type {
 } from "@/types/repository";
 
 export async function fetchRepositoryTree(
-  repository: RepositoryData,
+  repository: Pick<RepositoryData, "owner" | "name" | "defaultBranch">,
 ): Promise<RepositoryTree> {
   const { owner, name, defaultBranch } = repository;
   const response = await fetch(

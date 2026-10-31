@@ -13,7 +13,8 @@ export function OverviewTitle({ title, value, badge }: OverviewTitleProps) {
         <span className="uppercase font-h8 text-text-inactive-primary">{title}</span>
         <div className="min-w-0 wrap-break-word font-h7 text-text-primary">{value}</div>
       </div>
-      {badge && <span className="self-end text-center w-15.5 py-1 font-h8 bg-background-secondary text-text-inverse-secondary">{badge}</span>}
+      {badge && <span className="self-end text-center inline-flex items-center justify-center w-15.5 py-1 font-h8 bg-background-secondary text-text-inverse-secondary">{badge}</span>}
     </div>
   );
 }
+// inline-flex items-center justify-center leading-none

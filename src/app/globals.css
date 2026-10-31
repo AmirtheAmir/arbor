@@ -33,7 +33,7 @@
   font-family: var(--font-rajdhani), sans-serif;
   font-size: 16px;
   font-weight: 600;
-  line-height: 124%;
+  line-height: 18px;
   letter-spacing: 0.005em;
 }
 
@@ -41,7 +41,7 @@
   font-family: var(--font-rajdhani), sans-serif;
   font-size: 14.22px;
   font-weight: 600;
-  line-height: 124%;
+  line-height: 16px;
   letter-spacing: 0.01em;
 }
 
@@ -49,4 +49,3 @@ body {
   margin: 0;
   font-family: var(--font-rajdhani), sans-serif;
 }
-

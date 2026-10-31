@@ -1,6 +1,5 @@
 import { OverviewTitle } from "@/components/atoms/OverviewTitle";
 import { OverviewEntryPoints } from "@/components/molecules/OverviewEntryPoints";
-import { OverviewExternalServices } from "@/components/molecules/OverviewExternalServices";
 import { OverviewTechStack } from "@/components/molecules/OverviewTechStack";
 import type { RepositoryTree, TechStack } from "@/types/repository";
 
@@ -19,7 +18,7 @@ export function RepositoryDetail({ tree, techStack }: RepositoryDetailProps) {
       <OverviewTitle title="Files" value={files} />
       <OverviewTitle title="Folders" value={folders} />
       <OverviewEntryPoints tree={tree} />
-      <OverviewExternalServices />
+      <OverviewTitle title="External services" value="-" />
     </section>
   );
 }

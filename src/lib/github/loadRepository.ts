@@ -2,13 +2,16 @@ import { fetchRepository } from "@/lib/github/fetchRepository";
 import { fetchRepositoryFile } from "@/lib/github/fetchRepositoryFile";
 import { fetchRepositoryTree } from "@/lib/github/fetchRepositoryTree";
 import { detectTechStack } from "@/lib/analysis/detectTechStack";
+import { classifyRepositoryFiles } from "@/lib/analysis/classifyRepositoryFiles";
+import type { ModuleAnalysisResult } from "@/types/moduleRelationships";
 import type { LoadedRepository, PackageManifest, TechStack } from "@/types/repository";
 
 export async function loadRepository(owner: string, name: string): Promise<LoadedRepository> {
   const repository = await fetchRepository(owner, name);
   const tree = await fetchRepositoryTree(repository);
+  const fileClassification = classifyRepositoryFiles(tree);
 
-  console.log("Arbor repository file tree:", tree);
+  console.log("Arbor repository file classification:", fileClassification);
 
   let techStack: TechStack = { technologies: [], dependencyCount: null };
   const packageFile = tree.items.find(
@@ -21,6 +24,20 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
     techStack = detectTechStack(manifest);
   }
 
-  console.log("Arbor detected technologies:", techStack.technologies);
-  return { repository, tree, techStack };
+  let moduleRelationships: ModuleAnalysisResult | null = null;
+  try {
+    const response = await fetch("/api/analyze-modules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repository, tree }),
+    });
+    if (response.ok) {
+      moduleRelationships = (await response.json()) as ModuleAnalysisResult;
+      console.log("Arbor module relationships:", moduleRelationships);
+    }
+  } catch {
+    // Module analysis is supplemental; repository details remain available.
+  }
+
+  return { repository, tree, techStack, fileClassification, moduleRelationships };
 }
