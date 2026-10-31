@@ -1,4 +1,4 @@
-import { OverviewCodebase } from "@/components/molecules/OverviewCodebase";
+import { OverviewTitle } from "@/components/atoms/OverviewTitle";
 import { OverviewEntryPoints } from "@/components/molecules/OverviewEntryPoints";
 import { OverviewExternalServices } from "@/components/molecules/OverviewExternalServices";
 import { OverviewTechStack } from "@/components/molecules/OverviewTechStack";
@@ -10,10 +10,14 @@ interface RepositoryDetailProps {
 }
 
 export function RepositoryDetail({ tree, techStack }: RepositoryDetailProps) {
+  const files = tree.items.filter((item) => item.type === "file").length;
+  const folders = tree.items.filter((item) => item.type === "directory").length;
+
   return (
     <section aria-label="Repository details" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2 border border-stroke-primary bg-background-primary">
       <OverviewTechStack techStack={techStack} />
-      <OverviewCodebase tree={tree} />
+      <OverviewTitle title="Files" value={files} />
+      <OverviewTitle title="Folders" value={folders} />
       <OverviewEntryPoints tree={tree} />
       <OverviewExternalServices />
     </section>

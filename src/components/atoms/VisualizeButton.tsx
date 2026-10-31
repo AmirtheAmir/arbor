@@ -24,22 +24,44 @@ export function VisualizeButton({ state, onClear }: VisualizeButtonProps) {
       className={`group h-8 w-27.5 shrink-0 cursor-pointer p-0.5 font-h8 uppercase border ${isLoading ? "border-stroke-default-active text-text-inactive-primary" : "border-stroke-default-active text-text-primary"} transition-colors duration-300`}
     >
       <span
-        className={`flex h-full w-full items-center justify-center gap-0.5 ${isLoading ? "" : "group-hover:gap-1.5 group-hover:bg-background-hover group-hover:text-text-inverse-primary"} transition-[gap,background-color,color] duration-300`}
+        className={`flex h-full w-full items-center justify-center gap-0.5 whitespace-nowrap ${
+          isLoading
+            ? ""
+            : "group-hover:gap-1.5 group-hover:bg-background-hover group-hover:text-text-inverse-primary"
+        } transition-[gap,background-color,color] duration-300`}
       >
-        <span aria-hidden="true">[</span>
+        <span
+          className="inline-flex items-center justify-center leading-none"
+          aria-hidden="true"
+        >
+          [
+        </span>
+
         {isLoading ? (
-          <span>loading</span>
+          <span className="inline-flex items-center justify-center leading-none">
+            loading
+          </span>
         ) : isClear ? (
-          <span className="inline-flex items-center gap-0.5">
-            <span className="material-icons text-[18px]" aria-hidden="true">
+          <span className="inline-flex items-center gap-0.5 leading-none">
+            <span className="material-icons text-[18px]! leading-none!">
               close
             </span>
-            <span>clear</span>
+             <span className="inline-flex items-center justify-center leading-none">
+            clear
+          </span>
           </span>
         ) : (
-          <span>visualize</span>
+          <span className="inline-flex items-center justify-center leading-none">
+            visualize
+          </span>
         )}
-        <span aria-hidden="true">]</span>
+
+        <span
+          className="inline-flex items-center justify-center leading-none"
+          aria-hidden="true"
+        >
+          ]
+        </span>
       </span>
     </button>
   );

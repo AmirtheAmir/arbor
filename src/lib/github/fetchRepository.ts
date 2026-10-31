@@ -4,7 +4,7 @@ export function parseGitHubRepositoryUrl(value: string) {
   let url: URL;
 
   try {
-    url = new URL(value.trim());
+    url = new URL(`https://${value.trim()}`);
   } catch {
     return null;
   }
@@ -49,7 +49,6 @@ export async function fetchRepository(
     name: repository.name,
     owner: repository.owner.login,
     fullName: repository.full_name,
-    description: repository.description,
     primaryLanguage: repository.language,
     defaultBranch: repository.default_branch,
     visibility: repository.visibility,

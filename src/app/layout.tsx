@@ -11,7 +11,6 @@ const rajdhani = Rajdhani({
 
 export const metadata: Metadata = {
   title: "Arbor",
-  description: "Visualize Your GitHub Repository.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

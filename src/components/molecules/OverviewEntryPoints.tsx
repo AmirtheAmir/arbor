@@ -29,7 +29,7 @@ export function OverviewEntryPoints({ tree }: { tree: RepositoryTree }) {
           <div className="flex flex-col gap-2">
             {entryPoints.map((item) => (
               <div key={item.path} className="flex min-w-0 items-start gap-2">
-                <span aria-hidden="true" className="shrink-0">▸</span>
+                <span aria-hidden="true" className="material-icons shrink-0">arrow_right</span>
                 <span className="min-w-0 break-all">{item.path}</span>
               </div>
             ))}
