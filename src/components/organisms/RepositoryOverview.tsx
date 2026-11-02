@@ -10,7 +10,12 @@ export function RepositoryOverview({ loadedRepository }: RepositoryOverviewProps
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-8">
       <RepositoryInformation repository={loadedRepository.repository} />
-      <RepositoryDetail tree={loadedRepository.tree} techStack={loadedRepository.techStack} />
+      <RepositoryDetail
+        tree={loadedRepository.tree}
+        techStack={loadedRepository.techStack}
+        entryPoints={loadedRepository.entryPoints}
+        externalServices={loadedRepository.externalServices}
+      />
     </div>
   );
 }

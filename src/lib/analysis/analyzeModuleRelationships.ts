@@ -135,13 +135,14 @@ function createResolver(repositoryPaths: Set<string>, config?: ModuleAliasConfig
  * The in-memory ts-morph project parses syntax without writing repository
  * files to disk or loading library files. Resolution uses the complete tree
  * path list so links can point to files even when only selected text is parsed.
+ * A caller may pass its project so another analyzer can inspect the same ASTs.
  */
 export function analyzeModuleRelationships(
   sourceFiles: ModuleSourceFile[],
   repositoryFilePaths: string[],
   config?: ModuleAliasConfig,
+  project = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true }),
 ): ModuleAnalysisResult {
-  const project = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true });
   const resolve = createResolver(new Set(repositoryFilePaths), config);
   const result: ModuleAnalysisResult = { imports: [], exports: [], relationships: [] };
 

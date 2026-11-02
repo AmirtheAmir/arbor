@@ -60,6 +60,26 @@ export interface RepositoryFileClassification {
   counts: Record<FileCategory, number>;
 }
 
+export type EntryPointType = "Page" | "API Route" | "Application Entry";
+
+export interface RepositoryEntryPoint {
+  path: string;
+  type: EntryPointType;
+  route: string | null;
+}
+
+export interface ExternalService {
+  name: string;
+  category: "External Service" | "HTTP Client" | "Database Tooling";
+  operations: string[];
+  filePaths: string[];
+}
+
+export interface RepositoryAnalysisResult extends ModuleAnalysisResult {
+  entryPoints: RepositoryEntryPoint[];
+  externalServices: ExternalService[];
+}
+
 export type Technology =
   | "React"
   | "Next.js"
@@ -86,6 +106,8 @@ export interface LoadedRepository {
   techStack: TechStack;
   fileClassification: RepositoryFileClassification;
   moduleRelationships: ModuleAnalysisResult | null;
+  entryPoints: RepositoryEntryPoint[];
+  externalServices: ExternalService[];
 }
 
 export type RepositoryInputState =

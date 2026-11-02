@@ -1,14 +1,17 @@
 import { OverviewTitle } from "@/components/atoms/OverviewTitle";
 import { OverviewEntryPoints } from "@/components/molecules/OverviewEntryPoints";
+import { OverviewExternalServices } from "@/components/molecules/OverviewExternalServices";
 import { OverviewTechStack } from "@/components/molecules/OverviewTechStack";
-import type { RepositoryTree, TechStack } from "@/types/repository";
+import type { ExternalService, RepositoryEntryPoint, RepositoryTree, TechStack } from "@/types/repository";
 
 interface RepositoryDetailProps {
   tree: RepositoryTree;
   techStack: TechStack;
+  entryPoints: RepositoryEntryPoint[];
+  externalServices: ExternalService[];
 }
 
-export function RepositoryDetail({ tree, techStack }: RepositoryDetailProps) {
+export function RepositoryDetail({ tree, techStack, entryPoints, externalServices }: RepositoryDetailProps) {
   const files = tree.items.filter((item) => item.type === "file").length;
   const folders = tree.items.filter((item) => item.type === "directory").length;
 
@@ -17,8 +20,8 @@ export function RepositoryDetail({ tree, techStack }: RepositoryDetailProps) {
       <OverviewTechStack techStack={techStack} />
       <OverviewTitle title="Files" value={files} />
       <OverviewTitle title="Folders" value={folders} />
-      <OverviewEntryPoints tree={tree} />
-      <OverviewTitle title="External services" value="-" />
+      <OverviewEntryPoints entryPoints={entryPoints} />
+      <OverviewExternalServices services={externalServices} />
     </section>
   );
 }

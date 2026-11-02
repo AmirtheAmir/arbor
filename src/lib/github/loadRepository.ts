@@ -4,7 +4,7 @@ import { fetchRepositoryTree } from "@/lib/github/fetchRepositoryTree";
 import { detectTechStack } from "@/lib/analysis/detectTechStack";
 import { classifyRepositoryFiles } from "@/lib/analysis/classifyRepositoryFiles";
 import type { ModuleAnalysisResult } from "@/types/moduleRelationships";
-import type { LoadedRepository, PackageManifest, TechStack } from "@/types/repository";
+import type { LoadedRepository, PackageManifest, RepositoryAnalysisResult, TechStack } from "@/types/repository";
 
 /**
  * Coordinates the data needed for the repository view: metadata, tree,
@@ -31,6 +31,8 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
   }
 
   let moduleRelationships: ModuleAnalysisResult | null = null;
+  let entryPoints: LoadedRepository["entryPoints"] = [];
+  let externalServices: LoadedRepository["externalServices"] = [];
   try {
     const response = await fetch("/api/analyze-modules", {
       method: "POST",
@@ -38,12 +40,19 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
       body: JSON.stringify({ repository, tree }),
     });
     if (response.ok) {
-      moduleRelationships = (await response.json()) as ModuleAnalysisResult;
+      const analysis = (await response.json()) as RepositoryAnalysisResult;
+      moduleRelationships = {
+        imports: analysis.imports,
+        exports: analysis.exports,
+        relationships: analysis.relationships,
+      };
+      entryPoints = analysis.entryPoints;
+      externalServices = analysis.externalServices;
       console.log("Arbor module relationships:", moduleRelationships);
     }
   } catch {
     // Module analysis is supplemental; repository details remain available.
   }
 
-  return { repository, tree, techStack, fileClassification, moduleRelationships };
+  return { repository, tree, techStack, fileClassification, moduleRelationships, entryPoints, externalServices };
 }

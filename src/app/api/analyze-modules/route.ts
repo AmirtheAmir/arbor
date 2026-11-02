@@ -1,4 +1,8 @@
+import { Project } from "ts-morph";
 import { analyzeModuleRelationships } from "@/lib/analysis/analyzeModuleRelationships";
+import { classifyRepositoryFiles } from "@/lib/analysis/classifyRepositoryFiles";
+import { detectEntryPoints } from "@/lib/analysis/detectEntryPoints";
+import { detectExternalServices } from "@/lib/analysis/detectExternalServices";
 import { RepositoryArchiveLimitError } from "@/lib/github/extractRepositoryArchive";
 import { fetchRepositoryArchive } from "@/lib/github/fetchRepositoryArchive";
 import type { ModuleAliasConfig, ModuleSourceFile } from "@/types/moduleRelationships";
@@ -64,12 +68,16 @@ export async function POST(request: Request) {
       ({ sourceFiles, config } = await fetchRepositoryArchive(repository, sourcePaths));
     }
 
-    const result = analyzeModuleRelationships(
+    const project = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true });
+    const moduleRelationships = analyzeModuleRelationships(
       sourceFiles,
       tree.items.filter((item) => item.type === "file").map((item) => item.path),
       config,
+      project,
     );
-    return Response.json(result);
+    const entryPoints = detectEntryPoints(tree, classifyRepositoryFiles(tree), moduleRelationships);
+    const externalServices = detectExternalServices(sourceFiles, moduleRelationships, project);
+    return Response.json({ ...moduleRelationships, entryPoints, externalServices });
   } catch (error) {
     const status = error instanceof RepositoryArchiveLimitError
       ? 413
