@@ -5,6 +5,12 @@ interface GitHubBlobResponse {
   encoding: string;
 }
 
+/**
+ * Reads a tree item's contents through GitHub's blob endpoint using its SHA.
+ * The type check prevents directory entries from being requested as files.
+ * GitHub sends blob contents as base64, so the response is validated, decoded
+ * to bytes, then decoded as UTF-8 text for callers such as manifest parsing.
+ */
 export async function fetchRepositoryFile(
   repository: Pick<RepositoryData, "owner" | "name">,
   file: Pick<RepositoryTreeItem, "path" | "type" | "sha">,

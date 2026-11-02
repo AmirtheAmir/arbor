@@ -5,6 +5,12 @@ import type {
   RepositoryTreeItem,
 } from "@/types/repository";
 
+/**
+ * Fetches the default branch's recursive Git tree for file discovery.
+ * A truncated or malformed response is rejected because downstream analysis
+ * assumes it has the complete path list. GitHub blobs become files; tree and
+ * commit entries become directories, with commits marked as submodules.
+ */
 export async function fetchRepositoryTree(
   repository: Pick<RepositoryData, "owner" | "name" | "defaultBranch">,
 ): Promise<RepositoryTree> {

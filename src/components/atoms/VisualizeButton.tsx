@@ -21,7 +21,7 @@ export function VisualizeButton({ state, onClear }: VisualizeButtonProps) {
             ? "Loading repository"
             : "Visualize repository"
       }
-      className={`group h-8 w-27.5 shrink-0 cursor-pointer p-0.5 font-h8 uppercase border border-stroke-default-active ${isLoading ? "text-text-inactive-primary" : "text-text-primary"} transition-colors duration-300`}
+      className={`group h-8 w-27.5 shrink-0 cursor-pointer p-0.5 font-h7 uppercase border border-stroke-default-active ${isLoading ? "text-text-inactive-primary" : "text-text-primary"} transition-colors duration-300`}
     >
       <span
         className={`flex h-full w-full items-center justify-center gap-0.5 whitespace-nowrap ${
@@ -39,7 +39,7 @@ export function VisualizeButton({ state, onClear }: VisualizeButtonProps) {
 
         {isClear ? (
           <span className="inline-flex items-center gap-0.5 ">
-            <span className="material-icons text-[18px]!">
+            <span className="material-icons text-[20px]!">
               close
             </span>
             clear

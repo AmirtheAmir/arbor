@@ -1,5 +1,11 @@
 import type { GitHubRepositoryResponse, RepositoryData } from "@/types/repository";
 
+/**
+ * Accepts a GitHub repository address and extracts its owner and name.
+ * The URL parser handles whitespace and URL syntax; the checks below reject
+ * credentials, ports, extra path segments, and names GitHub cannot use.
+ * Returning null lets the input form report an invalid address without a request.
+ */
 export function parseGitHubRepositoryUrl(value: string) {
   let url: URL;
 
@@ -30,6 +36,11 @@ export function parseGitHubRepositoryUrl(value: string) {
   return { owner, name };
 }
 
+/**
+ * Loads the small set of repository details the rest of Arbor needs.
+ * Path components are encoded before calling GitHub's repository API, and the
+ * response is reduced to RepositoryData so callers do not depend on the full API shape.
+ */
 export async function fetchRepository(
   owner: string,
   name: string,

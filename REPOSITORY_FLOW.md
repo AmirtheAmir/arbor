@@ -6,7 +6,7 @@ This guide follows one GitHub URL from the input box to the repository overview.
 
 1. The user enters the part of a GitHub repository URL after the fixed `https://` prefix, or pastes a full URL and the field removes its prefix.
 2. `RepositoryInput.tsx` checks the URL. The loader asks GitHub for repository details, the file tree, and the root `package.json` when present.
-3. The tree's files are classified, package dependencies are checked for supported technologies, and a server route analyzes imports and exports while the percentage and 23 bars show progress.
+3. The tree's files are classified, package dependencies are checked for supported technologies, and a server route downloads one public repository archive to analyze imports and exports while the percentage and 23 bars show progress.
 4. When loading succeeds and at least three seconds have passed, the bar fades out and the overview appears.
 5. The **Clear** button resets everything so another URL can be entered.
 
@@ -25,7 +25,9 @@ flowchart TD
     Loader --> Detection["lib/analysis/detectTechStack.ts"]
     Loader --> Classification["lib/analysis/classifyRepositoryFiles.ts"]
     Loader --> Route["app/api/analyze-modules/route.ts"]
-    Route --> File
+    Route --> Archive["lib/github/fetchRepositoryArchive.ts"]
+    Archive --> PublicArchive["GitHub public archive"]
+    Archive --> Extraction["lib/github/extractRepositoryArchive.ts"]
     Route --> Modules["lib/analysis/analyzeModuleRelationships.ts"]
     Controller --> Loading["molecules/LoadingBar.tsx"]
     Loading --> Percentage["atoms/LoadingPercentage.tsx"]
@@ -59,11 +61,13 @@ flowchart TD
 | [`src/components/organisms/RepositoryInput.module.css`](src/components/organisms/RepositoryInput.module.css) | Animates the overview as it appears. It skips the animation when reduced motion is preferred. | The smooth fade and small upward movement. |
 | [`src/lib/github/fetchRepository.ts`](src/lib/github/fetchRepository.ts) | Checks that the text is a GitHub repository URL, then requests data from the GitHub API and selects the fields the app needs. | Nothing directly; it supplies data for the overview. |
 | [`src/lib/github/fetchRepositoryTree.ts`](src/lib/github/fetchRepositoryTree.ts) | Requests the default branch's recursive Git tree and turns its entries into files and directories. It rejects truncated responses. | The tree supplies file and folder counts and entry points. |
-| [`src/lib/github/fetchRepositoryFile.ts`](src/lib/github/fetchRepositoryFile.ts) | Fetches one file by its SHA from GitHub and decodes its Base64 content. | Nothing directly. |
+| [`src/lib/github/fetchRepositoryFile.ts`](src/lib/github/fetchRepositoryFile.ts) | Fetches the root `package.json` by its SHA from GitHub and decodes its Base64 content. | Nothing directly. |
+| [`src/lib/github/fetchRepositoryArchive.ts`](src/lib/github/fetchRepositoryArchive.ts) | Downloads one public `.tar.gz` archive and streams it through bounded decompression in server memory. | Nothing directly. |
+| [`src/lib/github/extractRepositoryArchive.ts`](src/lib/github/extractRepositoryArchive.ts) | Reads tar entries in memory and retains only selected JS/TS files and the root TS/JS config. | Nothing directly. |
 | [`src/lib/analysis/detectTechStack.ts`](src/lib/analysis/detectTechStack.ts) | Looks at `dependencies` and `devDependencies` in `package.json` for the initial eight technologies. | Supplies the Tech Stack names. |
 | [`src/lib/analysis/classifyRepositoryFiles.ts`](src/lib/analysis/classifyRepositoryFiles.ts) | Assigns each file in the tree to one of ten categories and counts the files in each category. | Nothing yet; the result is logged to the browser console. |
 | [`src/lib/analysis/analyzeModuleRelationships.ts`](src/lib/analysis/analyzeModuleRelationships.ts) | Uses ts-morph to identify static imports, exports, re-exports, and resolved internal module paths. | Nothing yet; the result is logged to the browser console. |
-| [`src/app/api/analyze-modules/route.ts`](src/app/api/analyze-modules/route.ts) | Fetches JavaScript and TypeScript file contents on the server and runs module analysis. | Nothing directly. |
+| [`src/app/api/analyze-modules/route.ts`](src/app/api/analyze-modules/route.ts) | Limits concurrent analyses, gets selected source contents from the archive, runs ts-morph, and releases source references. | Nothing directly. |
 | [`src/lib/github/loadRepository.ts`](src/lib/github/loadRepository.ts) | Loads repository details and tree, classifies files, detects the tech stack, and requests module analysis. | Nothing directly; it logs classification and module relationships. |
 | [`src/types/repository.ts`](src/types/repository.ts) | Describes repository data, tree items, file categories and counts, tech stack, combined result, and input state. | Nothing directly; it helps TypeScript check the data. |
 | [`src/types/moduleRelationships.ts`](src/types/moduleRelationships.ts) | Describes detected imports, exports, and resolved internal relationships. | Nothing directly; it helps TypeScript check the data. |
@@ -74,7 +78,7 @@ An **atom** is a small piece, such as one bar or one button. A **molecule** comb
 
 `RepositoryInput.tsx` is the coordinator. Its single state has one of four statuses: `idle`, `loading`, `success`, or `error`. The loading status holds the timer and progress; the success status holds the loaded repository data, tree, tech stack, file classification, and optional module relationships. It passes the editable URL suffix, button state, and event handlers to `RepositoryInputField.tsx`. The field shows a fixed `https://`, strips an `https://` or `http://` prefix from pasted or typed text, and passes button state and `onClear` to `VisualizeButton.tsx`. Clear restores the empty idle state.
 
-On submit, `RepositoryInput.tsx` calls `parseGitHubRepositoryUrl(url)`. The parser adds the fixed `https://` prefix to an editable suffix such as `github.com/owner/repo` and returns `{ owner, name }`. Invalid text returns `null`, so no request starts. It then calls `loadRepository(owner, name)`. The loader fetches details and the recursive file tree, classifies its files, and logs that result. It also looks for a file whose path is exactly `package.json`, fetches that file using its SHA, parses its JSON, and passes its dependency lists to `detectTechStack()`. The loader sends the repository and tree to `/api/analyze-modules`, where the server fetches source files and uses ts-morph to analyze imports and exports. A failed module analysis leaves the overview data available.
+On submit, `RepositoryInput.tsx` calls `parseGitHubRepositoryUrl(url)`. The parser adds the fixed `https://` prefix to an editable suffix such as `github.com/owner/repo` and returns `{ owner, name }`. Invalid text returns `null`, so no request starts. It then calls `loadRepository(owner, name)`. The loader fetches details and the recursive file tree, classifies its files, and logs that result. It also looks for a file whose path is exactly `package.json`, fetches that file using its SHA, parses its JSON, and passes its dependency lists to `detectTechStack()`. The loader sends the repository and tree to `/api/analyze-modules`. The server downloads one public GitHub archive, extracts only the source files needed for analysis plus a root `tsconfig.json` or `jsconfig.json`, and passes those contents to ts-morph. A failed module analysis leaves the overview data available.
 
 While the request runs, `RepositoryInput.tsx` passes a `progress` number to `LoadingBar.tsx`. The number moves in 5% steps over three seconds. Progress fills a row of 23 `LoadingBarSegment` atoms from left to right. `LoadingPercentage` shows the same percentage. The loading bar sits 32 px below the input field; its number and bars have a 2 px gap, and the bars have 4 px gaps.
 
@@ -88,7 +92,9 @@ If the requests and analysis finish in less than three seconds, the app waits fo
 
 `classifyRepositoryFiles.ts` filters out directories and assigns every file exactly one category using its extension, filename, and path. It recognizes React and Next.js App Router and Pages Router conventions. Its categories are Components, Pages, Layouts, API Routes, Hooks, Utilities, Services, Configuration, Tests, and Other. The result contains each file with its category and a count for every category, including zero counts. `loadRepository.ts` keeps this result in `LoadedRepository.fileClassification` and logs it to the browser console. No classification rows appear in the overview yet.
 
-`analyzeModuleRelationships.ts` reads JavaScript and TypeScript source files fetched by the server route. It distinguishes internal imports from external packages, resolves relative paths and configured aliases when the matching file exists, and records named exports, default exports, re-exports, and internal relationships. The browser logs the analysis result when it succeeds. It is `null` if analysis is unavailable, without blocking the overview.
+`analyzeModuleRelationships.ts` reads JavaScript and TypeScript source files extracted from the archive. It distinguishes internal imports from external packages, resolves relative paths and configured aliases when the matching file exists, and records named exports, default exports, re-exports, and internal relationships. The browser logs the analysis result when it succeeds. It is `null` if analysis is unavailable, without blocking the overview.
+
+Archive processing stays on the server and writes no repository files to disk. It streams the compressed download through decompression, skips unrelated tar entries, and releases retained source strings after analysis. Limits are 32 MiB compressed, 128 MiB total decompressed, 24 MiB retained source/config content, 2 MiB per selected file, 1,000 source files, 10,000 archive entries, a 30-second download/extraction timeout, and two concurrent analyses per server process. The route returns a limit or upstream error when these constraints are exceeded; the repository overview still appears.
 
 When a root `package.json` exists, the app counts unique names across `dependencies` and `devDependencies` and detects React, Next.js, Vue, Angular, Svelte, TypeScript, Tailwind CSS, and Vite. If no root package file exists, Tech Stack displays `-`. The overview shows owner, repository name, default branch, visibility, tech stack, file and folder counts, known entry points, and an external services placeholder.
 

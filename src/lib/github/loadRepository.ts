@@ -6,6 +6,12 @@ import { classifyRepositoryFiles } from "@/lib/analysis/classifyRepositoryFiles"
 import type { ModuleAnalysisResult } from "@/types/moduleRelationships";
 import type { LoadedRepository, PackageManifest, TechStack } from "@/types/repository";
 
+/**
+ * Coordinates the data needed for the repository view: metadata, tree,
+ * file categories, technology detection, and module relationships.
+ * The root package.json is read only when present. Module analysis is
+ * supplemental, so a failed analysis request does not hide the repository.
+ */
 export async function loadRepository(owner: string, name: string): Promise<LoadedRepository> {
   const repository = await fetchRepository(owner, name);
   const tree = await fetchRepositoryTree(repository);

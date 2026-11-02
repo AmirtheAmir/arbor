@@ -7,6 +7,7 @@ import type {
   ModuleSourceKind,
 } from "@/types/moduleRelationships";
 
+// Probe these source and JSON extensions when an import omits its extension.
 const RESOLVABLE_EXTENSIONS = [
   ".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs",
   ".json",
@@ -17,6 +18,11 @@ interface Resolution {
   resolvedPath: string | null;
 }
 
+/**
+ * Reads baseUrl and paths from the root tsconfig/jsconfig text.
+ * TypeScript's parser accepts config-file JSON syntax, while the type checks
+ * keep unexpected compilerOptions values out of path resolution.
+ */
 function readAliases(config?: ModuleAliasConfig) {
   if (!config) return { basePath: null, paths: {} as Record<string, string[]> };
 
@@ -41,6 +47,10 @@ function readAliases(config?: ModuleAliasConfig) {
   return { basePath, configDirectory, paths };
 }
 
+/**
+ * Returns the text captured by an alias wildcard, or null for a mismatch.
+ * An exact alias returns an empty capture so both forms use the same resolver.
+ */
 function matchAlias(alias: string, specifier: string): string | null {
   const wildcard = alias.indexOf("*");
   if (wildcard === -1) return alias === specifier ? "" : null;
@@ -51,6 +61,11 @@ function matchAlias(alias: string, specifier: string): string | null {
   return specifier.slice(prefix.length, specifier.length - suffix.length);
 }
 
+/**
+ * Finds an import target among paths known to be in the Git tree.
+ * POSIX paths match GitHub's slash-separated paths. Extension and index probes
+ * cover common module imports; JavaScript suffixes also probe TypeScript source.
+ */
 function resolveFilePath(candidate: string, repositoryPaths: Set<string>): string | null {
   const normalized = posix.normalize(candidate).replace(/^\.\//, "");
   const extension = posix.extname(normalized);
@@ -67,9 +82,14 @@ function resolveFilePath(candidate: string, repositoryPaths: Set<string>): strin
   return paths.find((path) => repositoryPaths.has(path)) ?? null;
 }
 
+/**
+ * Builds a resolver once per analysis so alias settings and the path Set can
+ * be reused for every import and re-export in the repository.
+ */
 function createResolver(repositoryPaths: Set<string>, config?: ModuleAliasConfig) {
   const { basePath, configDirectory, paths } = readAliases(config);
 
+  // Relative imports are internal even if their target is missing from the tree.
   return (filePath: string, specifier: string): Resolution => {
     if (specifier.startsWith("./") || specifier.startsWith("../")) {
       return {
@@ -81,6 +101,7 @@ function createResolver(repositoryPaths: Set<string>, config?: ModuleAliasConfig
     const candidates: string[] = [];
     let internalAlias = false;
 
+    // Expand configured paths before trying the app's common @/ convention.
     for (const [alias, targets] of Object.entries(paths)) {
       const wildcard = matchAlias(alias, specifier);
       if (wildcard === null) continue;
@@ -99,6 +120,7 @@ function createResolver(repositoryPaths: Set<string>, config?: ModuleAliasConfig
 
     if (basePath) candidates.push(posix.join(basePath, specifier));
 
+    // A bare package remains external unless a candidate maps to a repo file.
     for (const candidate of candidates) {
       const resolvedPath = resolveFilePath(candidate, repositoryPaths);
       if (resolvedPath) return { sourceKind: "internal", resolvedPath };
@@ -108,6 +130,12 @@ function createResolver(repositoryPaths: Set<string>, config?: ModuleAliasConfig
   };
 }
 
+/**
+ * Parses source text into imports, exports, and file-to-file relationships.
+ * The in-memory ts-morph project parses syntax without writing repository
+ * files to disk or loading library files. Resolution uses the complete tree
+ * path list so links can point to files even when only selected text is parsed.
+ */
 export function analyzeModuleRelationships(
   sourceFiles: ModuleSourceFile[],
   repositoryFilePaths: string[],
@@ -120,6 +148,8 @@ export function analyzeModuleRelationships(
   for (const file of sourceFiles) {
     const sourceFile = project.createSourceFile(`/repository/${file.path}`, file.content);
 
+    // Record import details even when a target cannot be resolved; only a
+    // resolved internal path creates an edge in the relationship graph.
     for (const declaration of sourceFile.getImportDeclarations()) {
       const moduleSpecifier = declaration.getModuleSpecifierValue();
       const resolution = resolve(file.path, moduleSpecifier);
@@ -147,6 +177,8 @@ export function analyzeModuleRelationships(
       }
     }
 
+    // Export declarations may name local exports or forward names from a
+    // different module. Only the latter can create a cross-file edge.
     for (const declaration of sourceFile.getExportDeclarations()) {
       const moduleSpecifier = declaration.getModuleSpecifierValue();
       const names = declaration.getNamedExports().map((specifier) => ({
@@ -168,6 +200,7 @@ export function analyzeModuleRelationships(
 
       const resolution = resolve(file.path, moduleSpecifier);
       const namespaceName = declaration.getNamespaceExport()?.getName();
+      // Preserve namespace, named, and export-all forms in one result shape.
       const exportedNames = namespaceName
         ? [{ name: namespaceName, importedName: "*", isTypeOnly: declaration.isTypeOnly() }]
         : names.length > 0
@@ -194,12 +227,15 @@ export function analyzeModuleRelationships(
       }
     }
 
+    // `export default expression` is represented as an export assignment.
     for (const assignment of sourceFile.getExportAssignments()) {
       if (!assignment.isExportEquals()) {
         result.exports.push({ filePath: file.path, kind: "default", name: "default" });
       }
     }
 
+    // Declarations such as `export class` and `export const` are statements,
+    // rather than export declarations, so collect their declared names here.
     for (const statement of sourceFile.getStatements()) {
       if (!Node.isExportable(statement) || !statement.isExported()) continue;
 

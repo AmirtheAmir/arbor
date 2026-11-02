@@ -1,10 +1,12 @@
 import { analyzeModuleRelationships } from "@/lib/analysis/analyzeModuleRelationships";
-import { fetchRepositoryFile } from "@/lib/github/fetchRepositoryFile";
+import { RepositoryArchiveLimitError } from "@/lib/github/extractRepositoryArchive";
+import { fetchRepositoryArchive } from "@/lib/github/fetchRepositoryArchive";
 import type { ModuleAliasConfig, ModuleSourceFile } from "@/types/moduleRelationships";
 import type { RepositoryTree, RepositoryTreeItem } from "@/types/repository";
 
 const SOURCE_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
-const FETCH_BATCH_SIZE = 8;
+const MAX_CONCURRENT_ANALYSES = 2;
+let activeAnalyses = 0;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -31,6 +33,7 @@ export async function POST(request: Request) {
     !isRecord(body.repository) ||
     typeof body.repository.owner !== "string" ||
     typeof body.repository.name !== "string" ||
+    typeof body.repository.defaultBranch !== "string" ||
     !isRecord(body.tree) ||
     typeof body.tree.sha !== "string" ||
     !Array.isArray(body.tree.items) ||
@@ -39,29 +42,27 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid repository or file tree." }, { status: 400 });
   }
 
-  const repository = { owner: body.repository.owner, name: body.repository.name };
+  if (activeAnalyses >= MAX_CONCURRENT_ANALYSES) {
+    return Response.json({ error: "Too many archive analyses are running." }, { status: 429 });
+  }
+
+  const repository = {
+    owner: body.repository.owner,
+    name: body.repository.name,
+    defaultBranch: body.repository.defaultBranch,
+  };
   const tree = body.tree as unknown as RepositoryTree;
-  const sourceItems = tree.items.filter(
+  const sourcePaths = new Set(tree.items.filter(
     (item) => item.type === "file" && SOURCE_EXTENSION.test(item.path),
-  );
+  ).map((item) => item.path));
+  let sourceFiles: ModuleSourceFile[] = [];
+  let config: ModuleAliasConfig | undefined;
+  activeAnalyses += 1;
 
   try {
-    const sourceFiles: ModuleSourceFile[] = [];
-    for (let start = 0; start < sourceItems.length; start += FETCH_BATCH_SIZE) {
-      const batch = await Promise.all(sourceItems.slice(start, start + FETCH_BATCH_SIZE).map(
-        async (file) => ({ path: file.path, content: await fetchRepositoryFile(repository, file) }),
-      ));
-      sourceFiles.push(...batch);
+    if (sourcePaths.size > 0) {
+      ({ sourceFiles, config } = await fetchRepositoryArchive(repository, sourcePaths));
     }
-
-    const configFile = tree.items.find(
-      (item) => item.type === "file" && item.path === "tsconfig.json",
-    ) ?? tree.items.find(
-      (item) => item.type === "file" && item.path === "jsconfig.json",
-    );
-    const config: ModuleAliasConfig | undefined = configFile
-      ? { path: configFile.path, content: await fetchRepositoryFile(repository, configFile) }
-      : undefined;
 
     const result = analyzeModuleRelationships(
       sourceFiles,
@@ -70,9 +71,19 @@ export async function POST(request: Request) {
     );
     return Response.json(result);
   } catch (error) {
+    const status = error instanceof RepositoryArchiveLimitError
+      ? 413
+      : error instanceof Error && (error.name === "AbortError" || "code" in error && error.code === "ABORT_ERR")
+        ? 504
+        : 502;
     return Response.json(
       { error: error instanceof Error ? error.message : "Module analysis failed." },
-      { status: 502 },
+      { status },
     );
+  } finally {
+    for (const file of sourceFiles) file.content = "";
+    sourceFiles.length = 0;
+    if (config) config.content = "";
+    activeAnalyses -= 1;
   }
 }

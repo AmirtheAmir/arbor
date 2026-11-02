@@ -5,10 +5,16 @@ import type {
   RepositoryTreeItem,
 } from "@/types/repository";
 
+// These patterns limit category checks to relevant source, route, and config files.
 const sourceFile = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
 const routeFile = /\.(?:[jt]sx?|mdx)$/i;
 const configurationFile = /^(?:package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|[jt]sconfig(?:\.[^.]+)?\.json|(?:next|vite|vitest|jest|playwright|cypress|tailwind|postcss|eslint|prettier|babel|webpack|rollup)\.config\.[^.]+|\.eslintrc(?:\.[^.]+)?|\.prettierrc(?:\.[^.]+)?|\.env(?:\.[^.]+)?|\.gitignore|\.npmrc|dockerfile|docker-compose\.[^.]+|components\.json)$/i;
 
+/**
+ * Assigns one category to a file using its path, extension, and naming clues.
+ * Rules run from specific cases (tests and framework routes) to general ones
+ * (components and Other), so an API route or test is not labeled as a utility.
+ */
 function categoryForFile(file: RepositoryTreeItem): FileCategory {
   const segments = file.path.split("/");
   const directories = segments.slice(0, -1).map((segment) => segment.toLowerCase());
@@ -90,6 +96,11 @@ function categoryForFile(file: RepositoryTreeItem): FileCategory {
   return "Other";
 }
 
+/**
+ * Classifies file entries from the Git tree and totals each category.
+ * Directories are omitted because the categories describe files, while the
+ * copied file records retain their original tree metadata for the UI.
+ */
 export function classifyRepositoryFiles(tree: RepositoryTree): RepositoryFileClassification {
   const counts: Record<FileCategory, number> = {
     Components: 0,
