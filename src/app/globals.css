@@ -1,24 +1,37 @@
 @import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
 
 @theme {
-  --color-crim-600: #d11036;
-  --color-cream-700: #d4b99b;
-  --color-cream-900: #e3d2bf;
-  --color-cream-1000: #eadccd;
-  --color-cream-1100: #f0e6db;
-  --color-cream-1300: #f9f5f1;
+  --color-giallo-600: #f2aa0d;
+  --color-sand-50: #e7e6e4;
+  --color-sand-600: #615f56;
+  --color-sand-900: #413f3a;
+  --color-sand-1000: #363530;
+  --color-sand-1100: #2b2a26;
+  --color-sand-1300: #1a1917;
 
-  --color-background-primary: var(--color-cream-1300);
-  --color-background-secondary: var(--color-cream-1100);
-  --color-background-hover: var(--color-crim-600);
-  --color-text-primary: var(--color-crim-600);
-  --color-text-inactive-primary: var(--color-cream-900);
-  --color-text-inactive-secondary: var(--color-cream-1000);
-  --color-text-inverse-primary: var(--color-cream-1300);
-  --color-text-inverse-secondary: var(--color-cream-700);
-  --color-stroke-primary: var(--color-cream-1000);
-  --color-stroke-default-inactive: var(--color-cream-900);
-  --color-stroke-default-active: var(--color-crim-600);
+  --color-background-base: var(--color-sand-1300);
+  --color-background-surface: var(--color-sand-1100);
+  --color-background-interactive-hover: var(--color-giallo-600);
+  --color-text-accent: var(--color-giallo-600);
+  --color-text-on-accent: var(--color-sand-1300);
+  --color-text-primary: var(--color-sand-50);
+  --color-text-secondary: var(--color-sand-1000);
+  --color-text-tertiary: var(--color-sand-600);
+  --color-stroke-subtle: var(--color-sand-1100);
+  --color-stroke-primary: var(--color-sand-50);
+  --color-stroke-default: var(--color-sand-900);
+  --color-stroke-accent: var(--color-giallo-600);
+
+  --color-background-primary: var(--color-background-base);
+  --color-background-secondary: var(--color-background-surface);
+  --color-background-hover: var(--color-background-interactive-hover);
+  --color-text-inactive-primary: var(--color-text-secondary);
+  --color-text-inactive-secondary: var(--color-text-tertiary);
+  --color-text-inverse-primary: var(--color-text-on-accent);
+  --color-text-inverse-secondary: var(--color-text-tertiary);
+  --color-stroke-default-inactive: var(--color-stroke-default);
+  --color-stroke-default-active: var(--color-stroke-primary);
 }
 
 @utility font-h1 {

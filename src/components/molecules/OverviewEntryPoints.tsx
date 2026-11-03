@@ -16,14 +16,14 @@ export function OverviewEntryPoints({ entryPoints }: { entryPoints: RepositoryEn
           {entryPoints.map((entry) => {
             const expanded = expandedPath === entry.path;
             return (
-              <div key={entry.path} className="w-full min-w-0">
+              <div key={entry.path} className={`flex w-full min-w-0 flex-col px-0.5 ${expanded ? "gap-1 bg-background-interactive-hover text-text-on-accent" : ""}`}>
                 <button
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setExpandedPath(expanded ? null : entry.path)}
                   className="flex w-full min-w-0 items-center gap-2 text-left cursor-pointer"
                 >
-                  <span aria-hidden="true" className="material-icons  shrink-0 text-[20px]!">
+                  <span aria-hidden="true" className="material-icons shrink-0 text-[20px]!">
                     {expanded ? "arrow_drop_down" : "arrow_right"}
                   </span>
                   <span className="min-w-0 break-all">{entry.path}</span>

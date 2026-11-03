@@ -18,11 +18,11 @@ export function RepositoryInputField({
   onClear,
 }: RepositoryInputFieldProps) {
   return (
-    <div className="flex w-full items-center gap-3">
-      <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 font-h7 border-b border-stroke-default-inactive bg-background-primary focus-within:border-stroke-default-active transition-colors duration-300">
+    <div className="flex w-full items-center gap-1">
+      <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 font-h8 border border-stroke-default bg-background-base focus-within:border-stroke-primary transition-colors duration-300">
         <span
           aria-hidden="true"
-          className="shrink-0 text-text-inactive-secondary"
+          className="shrink-0 text-text-secondary"
         >
           https://
         </span>
@@ -39,9 +39,9 @@ export function RepositoryInputField({
           onChange={(event) =>
             onChange(event.target.value.replace(/^https?:\/\//i, ""))
           }
-          readOnly={buttonState !== "default"}
+          readOnly={buttonState === "loading" || buttonState === "clear"}
           placeholder="Github URL"
-          className={`${styles.input} min-w-0 flex-1 outline-none bg-transparent text-text-primary placeholder:text-text-inactive-primary`}
+          className={`${styles.input} min-w-0 flex-1 outline-none bg-transparent text-text-primary placeholder:text-text-tertiary`}
         />
       </div>
       <VisualizeButton state={buttonState} onClear={onClear} />

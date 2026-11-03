@@ -1,0 +1,34 @@
+.scrollArea {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-secondary) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .scrollArea {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
+.scrollArea::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scrollArea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollArea::-webkit-scrollbar-thumb {
+  background: var(--color-text-primary);
+  border-right: 2px solid transparent;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: none;
+}
+
+.scrollArea::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}

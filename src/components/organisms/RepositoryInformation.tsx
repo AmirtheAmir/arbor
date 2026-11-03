@@ -6,7 +6,7 @@ export function RepositoryInformation({ repository }: { repository: RepositoryDa
   const name = repository.name.replace(/^./, (letter) => letter.toUpperCase());
 
   return (
-    <section aria-label="Repository information" className="flex flex-col gap-4 p-2 border border-stroke-primary bg-background-primary">
+    <section aria-label="Repository information" className="flex flex-col gap-2 p-2 border border-stroke-subtle bg-background-base">
       <OverviewTitle title="Owner" value={owner} />
       <OverviewTitle title="Name" value={name} />
       <OverviewTitle title="Branch" value={repository.defaultBranch} badge={repository.visibility} />

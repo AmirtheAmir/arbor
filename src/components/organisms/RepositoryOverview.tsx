@@ -8,7 +8,7 @@ interface RepositoryOverviewProps {
 
 export function RepositoryOverview({ loadedRepository }: RepositoryOverviewProps) {
   return (
-    <div className="flex h-full min-h-0 w-full flex-col gap-8">
+    <div className="flex h-full min-h-0 w-full flex-col gap-3">
       <RepositoryInformation repository={loadedRepository.repository} />
       <RepositoryDetail
         tree={loadedRepository.tree}

@@ -1,11 +1,11 @@
 .input {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 .input:-webkit-autofill,
 .input:-webkit-autofill:hover,
 .input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--color-text-primary);
-  -webkit-box-shadow: 0 0 0 1000px var(--color-background-primary) inset;
+  -webkit-box-shadow: 0 0 0 1000px var(--color-background-base) inset;
   caret-color: var(--color-text-primary);
 }

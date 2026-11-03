@@ -3,5 +3,5 @@ interface LoadingPercentageProps {
 }
 
 export function LoadingPercentage({ value }: LoadingPercentageProps) {
-  return <span className="w-8.75 shrink-0 font-h8 tabular-nums">{value}%</span>;
+  return <span className="w-8.75 shrink-0 font-h8 tabular-nums text-text-accent">{value}%</span>;
 }

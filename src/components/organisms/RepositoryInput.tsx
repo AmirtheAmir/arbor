@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { LoadingBar } from "@/components/molecules/LoadingBar";
 import { RepositoryInputField } from "@/components/molecules/RepositoryInputField";
+import { RepositoryGraph } from "@/components/organisms/RepositoryGraph";
 import { RepositoryOverview } from "@/components/organisms/RepositoryOverview";
 import type { VisualizeButtonState } from "@/components/atoms/VisualizeButton";
 import { parseGitHubRepositoryUrl } from "@/lib/github/fetchRepository";
@@ -29,7 +30,9 @@ export function RepositoryInput() {
     ? "loading"
     : loadedRepository
       ? "clear"
-      : "default";
+      : state.url.trim()
+        ? "default"
+        : "disabled";
 
   useEffect(() => {
     if (startedAt === null) return;
@@ -88,29 +91,39 @@ export function RepositoryInput() {
   }
 
   return (
-    <div className="flex h-full min-h-0 w-[min(445px,calc(100vw-96px))] flex-col">
-      <h1 className="shrink-0 font-h1 uppercase text-text-primary">Arbor</h1>
-      <form onSubmit={handleSubmit} className="mt-4 shrink-0">
-        <RepositoryInputField
-          value={state.url}
-          onChange={handleInputChange}
-          buttonState={buttonState}
-          onClear={() => setState(INITIAL_STATE)}
-        />
-      </form>
-      {(loading || loadedRepository) && (
-        <div className="mt-8 grid min-h-0 flex-1">
-          <div
-            aria-hidden={!loading}
-            className={`col-start-1 row-start-1 ${loading ? "opacity-100" : "opacity-0"} transition-opacity duration-300`}
-          >
-            <LoadingBar progress={progress} />
-          </div>
-          {loadedRepository && (
-            <div className={`col-start-1 row-start-1 min-h-0 ${styles.overview}`}>
-              <RepositoryOverview loadedRepository={loadedRepository} />
+    <div className="flex h-full min-h-0 w-full flex-col gap-3 md:flex-row">
+      <div className="flex min-h-0 w-full flex-1 flex-col md:w-[min(445px,calc(100vw-48px))] md:shrink-0 md:flex-none">
+        <h1 className="shrink-0 font-h1 uppercase text-text-primary">Arbor</h1>
+        <form onSubmit={handleSubmit} className="mt-1 shrink-0">
+          <RepositoryInputField
+            value={state.url}
+            onChange={handleInputChange}
+            buttonState={buttonState}
+            onClear={() => setState(INITIAL_STATE)}
+          />
+        </form>
+        {(loading || loadedRepository) && (
+          <div className="mt-3 grid min-h-0 flex-1">
+            <div
+              aria-hidden={!loading}
+              className={`col-start-1 row-start-1 ${loading ? "opacity-100" : "opacity-0"} transition-opacity duration-300`}
+            >
+              <LoadingBar progress={progress} />
             </div>
-          )}
+            {loadedRepository && (
+              <div className={`col-start-1 row-start-1 min-h-0 ${styles.overview}`}>
+                <RepositoryOverview loadedRepository={loadedRepository} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {loadedRepository && (
+        <div className="h-80 min-h-0 min-w-0 shrink-0 md:h-full md:flex-1">
+          <RepositoryGraph
+            fileClassification={loadedRepository.fileClassification}
+            moduleRelationships={loadedRepository.moduleRelationships}
+          />
         </div>
       )}
     </div>

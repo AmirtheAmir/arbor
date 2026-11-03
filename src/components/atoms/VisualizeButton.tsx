@@ -1,4 +1,4 @@
-export type VisualizeButtonState = "default" | "loading" | "clear";
+export type VisualizeButtonState = "disabled" | "default" | "loading" | "clear";
 
 interface VisualizeButtonProps {
   state: VisualizeButtonState;
@@ -8,12 +8,13 @@ interface VisualizeButtonProps {
 export function VisualizeButton({ state, onClear }: VisualizeButtonProps) {
   const isClear = state === "clear";
   const isLoading = state === "loading";
+  const isInactive = state === "disabled" || isLoading;
 
   return (
     <button
       type={isClear ? "button" : "submit"}
       onClick={isClear ? onClear : undefined}
-      disabled={isLoading}
+      disabled={isInactive}
       aria-label={
         isClear
           ? "Clear repository"
@@ -21,25 +22,25 @@ export function VisualizeButton({ state, onClear }: VisualizeButtonProps) {
             ? "Loading repository"
             : "Visualize repository"
       }
-      className={`group h-8 w-27.5 shrink-0 cursor-pointer p-0.5 font-h7 uppercase border border-stroke-default-active ${isLoading ? "text-text-inactive-primary" : "text-text-primary"} transition-colors duration-300`}
+      className={`group h-8 w-28.5 shrink-0 p-0.5 font-h8 uppercase border ${isInactive ? "cursor-default border-stroke-default text-text-tertiary" : "cursor-pointer border-stroke-primary text-text-primary hover:border-stroke-accent"} transition-colors duration-300`}
     >
       <span
-        className={`flex h-full w-full items-center justify-center gap-0.5 whitespace-nowrap ${
-          isLoading
+        className={`flex h-full w-full items-center justify-center gap-0 whitespace-nowrap ${
+          isInactive
             ? ""
-            : "group-hover:gap-1.5 group-hover:bg-background-hover group-hover:text-text-inverse-primary"
+            : "group-hover:gap-1.5 group-hover:bg-background-interactive-hover group-hover:text-text-on-accent"
         } transition-[gap,background-color,color] duration-300`}
       >
         <span
-          className="inline-flex items-center justify-center "
+          className="material-icons inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rotate-90 text-[18px]! leading-none"
           aria-hidden="true"
         >
-          [
+          space_bar
         </span>
 
         {isClear ? (
-          <span className="inline-flex items-center gap-0.5 ">
-            <span className="material-icons text-[20px]!">
+          <span className="inline-flex items-center gap-1">
+            <span className="material-icons text-[18px]! leading-none" aria-hidden="true">
               close
             </span>
             clear
@@ -51,10 +52,10 @@ export function VisualizeButton({ state, onClear }: VisualizeButtonProps) {
         )}
 
         <span
-          className="inline-flex items-center justify-center "
+          className="material-icons inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center -rotate-90 text-[18px]! leading-none"
           aria-hidden="true"
         >
-          ]
+          space_bar
         </span>
       </span>
     </button>
