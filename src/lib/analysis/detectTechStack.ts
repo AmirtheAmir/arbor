@@ -1,4 +1,8 @@
-import type { PackageManifest, TechStack, Technology } from "@/types/repository";
+import type {
+  PackageManifest,
+  TechStack,
+  Technology,
+} from "@/types/repository";
 
 // Only packages in this mapping are displayed as recognized technologies.
 const technologyPackages: ReadonlyArray<[Technology, string]> = [

@@ -27,10 +27,16 @@ export async function fetchRepositoryTree(
   const data = (await response.json()) as GitHubTreeResponse;
 
   if (data.truncated === true) {
-    throw new Error(`GitHub returned a truncated file tree for ${owner}/${name}.`);
+    throw new Error(
+      `GitHub returned a truncated file tree for ${owner}/${name}.`,
+    );
   }
 
-  if (data.truncated !== false || !Array.isArray(data.tree) || typeof data.sha !== "string") {
+  if (
+    data.truncated !== false ||
+    !Array.isArray(data.tree) ||
+    typeof data.sha !== "string"
+  ) {
     throw new Error("GitHub returned an invalid file tree response.");
   }
 

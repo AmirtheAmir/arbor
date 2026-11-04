@@ -5,7 +5,7 @@ import type { GraphNodeType } from "@/lib/visualization/buildGraph";
 import type { FileCategory } from "@/types/repository";
 
 export type FileFlowNode = Node<
-  { label: string; category: FileCategory; path: string },
+  { label: string; category: FileCategory; role?: string; routeConventions?: string[]; path: string },
   GraphNodeType
 >;
 
@@ -23,6 +23,8 @@ export function FileGraphNode({ data, selected }: NodeProps<FileFlowNode>) {
       />
       <div className="min-w-0 break-all font-h7 text-text-primary">{data.label}</div>
       <div className="mt-1 font-h8 uppercase text-text-inactive-primary">{data.category}</div>
+      {data.role && <div className="font-h8 text-text-inactive-primary">{data.role}</div>}
+      {data.routeConventions?.map((convention) => <div key={convention} className="font-h8 text-text-inactive-primary">{convention}</div>)}
       <Handle
         type="source"
         position={Position.Right}

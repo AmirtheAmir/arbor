@@ -15,8 +15,13 @@ function routeFromSegments(segments: string[]): string | null {
     // Route groups change organization, not the URL. Parallel and intercepting
     // routes depend on context, so their URL cannot be inferred from this path.
     if (/^\([^./][^/]*\)$/.test(segment)) continue;
-    if (segment.startsWith("@") || segment.startsWith("(.)") ||
-        segment.startsWith("(..)") || segment.startsWith("(...)")) return null;
+    if (
+      segment.startsWith("@") ||
+      segment.startsWith("(.)") ||
+      segment.startsWith("(..)") ||
+      segment.startsWith("(...)")
+    )
+      return null;
     routeSegments.push(segment);
   }
   return `/${routeSegments.join("/")}`;
@@ -32,15 +37,27 @@ export function detectEntryPoints(
   classification: RepositoryFileClassification,
   modules: ModuleAnalysisResult,
 ): RepositoryEntryPoint[] {
-  const categories = new Map(classification.files.map((file) => [file.path, file.category]));
-  const reactBootstrapFiles = new Set(modules.imports
-    .filter((item) => /^react-dom(?:\/client)?$/.test(item.moduleSpecifier) && !item.isTypeOnly)
-    .map((item) => item.filePath));
+  const categories = new Map(
+    classification.files.map((file) => [file.path, file.category]),
+  );
+  const reactBootstrapFiles = new Set(
+    modules.imports
+      .filter(
+        (item) =>
+          /^react-dom(?:\/client)?$/.test(item.moduleSpecifier) &&
+          !item.isTypeOnly,
+      )
+      .map((item) => item.filePath),
+  );
   const entryPoints: RepositoryEntryPoint[] = [];
 
   for (const item of tree.items) {
-    if (item.type !== "file" || !ROUTE_EXTENSION.test(item.path) ||
-        categories.get(item.path) === "Tests") continue;
+    if (
+      item.type !== "file" ||
+      !ROUTE_EXTENSION.test(item.path) ||
+      categories.get(item.path) === "Tests"
+    )
+      continue;
 
     const app = /^(?:src\/)?app\/(.+)$/.exec(item.path);
     if (app) {
@@ -51,12 +68,22 @@ export function detectEntryPoints(
       if (fileName === "page" && categories.get(item.path) === "Pages") {
         const route = routeFromSegments(segments);
         entryPoints.push({ path: item.path, type: "Page", route });
-      } else if (fileName === "route" && categories.get(item.path) === "API Routes") {
+      } else if (
+        fileName === "route" &&
+        categories.get(item.path) === "API Routes"
+      ) {
         const route = routeFromSegments(segments);
         entryPoints.push({ path: item.path, type: "API Route", route });
-      } else if (fileName === "layout" && segments.length === 0 &&
-                 categories.get(item.path) === "Layouts") {
-        entryPoints.push({ path: item.path, type: "Application Entry", route: null });
+      } else if (
+        fileName === "layout" &&
+        segments.length === 0 &&
+        categories.get(item.path) === "Layouts"
+      ) {
+        entryPoints.push({
+          path: item.path,
+          type: "Application Entry",
+          route: null,
+        });
       }
       continue;
     }
@@ -66,9 +93,17 @@ export function detectEntryPoints(
       const segments = pages[1].replace(ROUTE_EXTENSION, "").split("/");
       const fileName = segments.at(-1)!;
       if (segments.length === 1 && fileName === "_app") {
-        entryPoints.push({ path: item.path, type: "Application Entry", route: null });
-      } else if (!fileName.startsWith("_") && !["404", "500"].includes(fileName) &&
-                 categories.get(item.path) === (segments[0] === "api" ? "API Routes" : "Pages")) {
+        entryPoints.push({
+          path: item.path,
+          type: "Application Entry",
+          route: null,
+        });
+      } else if (
+        !fileName.startsWith("_") &&
+        !["404", "500"].includes(fileName) &&
+        categories.get(item.path) ===
+          (segments[0] === "api" ? "API Routes" : "Pages")
+      ) {
         if (fileName === "index") segments.pop();
         const route = routeFromSegments(segments);
         entryPoints.push({
@@ -81,14 +116,24 @@ export function detectEntryPoints(
     }
 
     if (REACT_BOOTSTRAP.test(item.path) && reactBootstrapFiles.has(item.path)) {
-      entryPoints.push({ path: item.path, type: "Application Entry", route: null });
+      entryPoints.push({
+        path: item.path,
+        type: "Application Entry",
+        route: null,
+      });
     }
   }
 
   // Show the home page and app shell first, as users see them in the overview.
   const rank = (entry: RepositoryEntryPoint) =>
-    entry.type === "Page" && entry.route === "/" ? 0 :
-    entry.type === "Application Entry" ? 1 :
-    entry.type === "Page" ? 2 : 3;
-  return entryPoints.sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path));
+    entry.type === "Page" && entry.route === "/"
+      ? 0
+      : entry.type === "Application Entry"
+        ? 1
+        : entry.type === "Page"
+          ? 2
+          : 3;
+  return entryPoints.sort(
+    (a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path),
+  );
 }

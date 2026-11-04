@@ -1,4 +1,7 @@
-import type { GitHubRepositoryResponse, RepositoryData } from "@/types/repository";
+import type {
+  GitHubRepositoryResponse,
+  RepositoryData,
+} from "@/types/repository";
 
 /**
  * Accepts a GitHub repository address and extracts its owner and name.

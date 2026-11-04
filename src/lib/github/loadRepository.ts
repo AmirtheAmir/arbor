@@ -15,7 +15,7 @@ import type { LoadedRepository, PackageManifest, RepositoryAnalysisResult, TechS
 export async function loadRepository(owner: string, name: string): Promise<LoadedRepository> {
   const repository = await fetchRepository(owner, name);
   const tree = await fetchRepositoryTree(repository);
-  const fileClassification = classifyRepositoryFiles(tree);
+  let fileClassification = classifyRepositoryFiles(tree);
 
   console.log("Arbor repository file classification:", fileClassification);
 
@@ -41,6 +41,7 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
     });
     if (response.ok) {
       const analysis = (await response.json()) as RepositoryAnalysisResult;
+      fileClassification = analysis.fileClassification;
       moduleRelationships = {
         imports: analysis.imports,
         exports: analysis.exports,

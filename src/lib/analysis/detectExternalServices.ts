@@ -1,10 +1,26 @@
 import { Node, type Expression, type Project } from "ts-morph";
-import type { ModuleAnalysisResult, ModuleSourceFile } from "@/types/moduleRelationships";
+import type {
+  ModuleAnalysisResult,
+  ModuleSourceFile,
+} from "@/types/moduleRelationships";
 import type { ExternalService } from "@/types/repository";
 
-type ServiceName = "Supabase" | "Firebase" | "Stripe" | "Axios" | "Fetch API" | "AWS SDK" | "Prisma";
+type ServiceName =
+  | "Supabase"
+  | "Firebase"
+  | "Stripe"
+  | "Axios"
+  | "Fetch API"
+  | "AWS SDK"
+  | "Prisma";
 const SERVICE_ORDER: ServiceName[] = [
-  "Supabase", "Firebase", "Stripe", "Axios", "Fetch API", "AWS SDK", "Prisma",
+  "Supabase",
+  "Firebase",
+  "Stripe",
+  "Axios",
+  "Fetch API",
+  "AWS SDK",
+  "Prisma",
 ];
 const SERVICE_CATEGORIES: Record<ServiceName, ExternalService["category"]> = {
   Supabase: "External Service",
@@ -17,26 +33,58 @@ const SERVICE_CATEGORIES: Record<ServiceName, ExternalService["category"]> = {
 };
 const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
 const PRISMA_METHODS = new Set([
-  "findUnique", "findUniqueOrThrow", "findFirst", "findFirstOrThrow", "findMany",
-  "create", "createMany", "update", "updateMany", "upsert", "delete",
-  "deleteMany", "count", "aggregate", "groupBy", "$queryRaw", "$executeRaw",
+  "findUnique",
+  "findUniqueOrThrow",
+  "findFirst",
+  "findFirstOrThrow",
+  "findMany",
+  "create",
+  "createMany",
+  "update",
+  "updateMany",
+  "upsert",
+  "delete",
+  "deleteMany",
+  "count",
+  "aggregate",
+  "groupBy",
+  "$queryRaw",
+  "$executeRaw",
 ]);
 const FIREBASE_METHODS = new Set([
-  "getDoc", "getDocs", "addDoc", "setDoc", "updateDoc", "deleteDoc",
-  "signInWithEmailAndPassword", "createUserWithEmailAndPassword", "signOut",
+  "getDoc",
+  "getDocs",
+  "addDoc",
+  "setDoc",
+  "updateDoc",
+  "deleteDoc",
+  "signInWithEmailAndPassword",
+  "createUserWithEmailAndPassword",
+  "signOut",
 ]);
 const STRIPE_HTTP_METHODS: Record<string, string> = {
-  create: "POST", retrieve: "GET", list: "GET", update: "POST", del: "DELETE",
+  create: "POST",
+  retrieve: "GET",
+  list: "GET",
+  update: "POST",
+  del: "DELETE",
 };
 
 /** Map known runtime package imports to the integration they establish. */
 function serviceForPackage(specifier: string): ServiceName | null {
   if (specifier === "@supabase/supabase-js") return "Supabase";
-  if (specifier === "firebase" || specifier.startsWith("firebase/") ||
-      specifier === "firebase-admin" || specifier.startsWith("firebase-admin/")) return "Firebase";
-  if (specifier === "stripe" || specifier === "@stripe/stripe-js") return "Stripe";
+  if (
+    specifier === "firebase" ||
+    specifier.startsWith("firebase/") ||
+    specifier === "firebase-admin" ||
+    specifier.startsWith("firebase-admin/")
+  )
+    return "Firebase";
+  if (specifier === "stripe" || specifier === "@stripe/stripe-js")
+    return "Stripe";
   if (specifier === "axios") return "Axios";
-  if (specifier === "aws-sdk" || specifier.startsWith("@aws-sdk/")) return "AWS SDK";
+  if (specifier === "aws-sdk" || specifier.startsWith("@aws-sdk/"))
+    return "AWS SDK";
   if (specifier === "@prisma/client") return "Prisma";
   return null;
 }
@@ -48,14 +96,17 @@ function accessParts(expression: Expression): string[] | null {
     const base = accessParts(expression.getExpression());
     return base ? [...base, expression.getName()] : null;
   }
-  if (Node.isCallExpression(expression)) return accessParts(expression.getExpression());
+  if (Node.isCallExpression(expression))
+    return accessParts(expression.getExpression());
   return null;
 }
 
 /** Read only literal HTTP methods; expressions have no reliable static value. */
 function stringValue(node: Node | undefined): string | null {
-  return node && (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node))
-    ? node.getLiteralValue() : null;
+  return node &&
+    (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node))
+    ? node.getLiteralValue()
+    : null;
 }
 
 /**
@@ -70,7 +121,10 @@ export function detectExternalServices(
   project: Project,
 ): ExternalService[] {
   const fileBindings = new Map<string, Map<ServiceName, Set<string>>>();
-  const evidence = new Map<ServiceName, { operations: Set<string>; paths: Set<string> }>();
+  const evidence = new Map<
+    ServiceName,
+    { operations: Set<string>; paths: Set<string> }
+  >();
   const record = (name: ServiceName, path: string, operation?: string) => {
     let item = evidence.get(name);
     if (!item) {
@@ -95,23 +149,41 @@ export function detectExternalServices(
       if (!name) continue;
       const defaultImport = declaration.getDefaultImport();
       const namespaceImport = declaration.getNamespaceImport();
-      const runtimeNamed = declaration.getNamedImports().filter((imported) => !imported.isTypeOnly());
-      if (!defaultImport && !namespaceImport && declaration.getNamedImports().length > 0 &&
-          runtimeNamed.length === 0) continue;
+      const runtimeNamed = declaration
+        .getNamedImports()
+        .filter((imported) => !imported.isTypeOnly());
+      if (
+        !defaultImport &&
+        !namespaceImport &&
+        declaration.getNamedImports().length > 0 &&
+        runtimeNamed.length === 0
+      )
+        continue;
       record(name, file.path);
       if (defaultImport) addBinding(name, defaultImport.getText());
       if (namespaceImport) addBinding(name, namespaceImport.getText());
       for (const imported of runtimeNamed) {
-        addBinding(name, imported.getAliasNode()?.getText() ?? imported.getName());
+        addBinding(
+          name,
+          imported.getAliasNode()?.getText() ?? imported.getName(),
+        );
       }
     }
 
     // Support common `const sdk = require("package")` imports as well.
-    for (const declaration of source.getDescendants().filter(Node.isVariableDeclaration)) {
+    for (const declaration of source
+      .getDescendants()
+      .filter(Node.isVariableDeclaration)) {
       const initializer = declaration.getInitializer();
-      if (!initializer || !Node.isCallExpression(initializer) ||
-          initializer.getExpression().getText() !== "require") continue;
-      const name = serviceForPackage(stringValue(initializer.getArguments()[0]) ?? "");
+      if (
+        !initializer ||
+        !Node.isCallExpression(initializer) ||
+        initializer.getExpression().getText() !== "require"
+      )
+        continue;
+      const name = serviceForPackage(
+        stringValue(initializer.getArguments()[0]) ?? "",
+      );
       if (name) {
         record(name, file.path);
         addBinding(name, declaration.getName());
@@ -129,15 +201,22 @@ export function detectExternalServices(
     for (const file of sourceFiles) {
       const source = project.getSourceFileOrThrow(`/repository/${file.path}`);
       const bindings = fileBindings.get(file.path)!;
-      for (const declaration of source.getDescendants().filter(Node.isVariableDeclaration)) {
+      for (const declaration of source
+        .getDescendants()
+        .filter(Node.isVariableDeclaration)) {
         const initializer = declaration.getInitializer();
-        const expression = initializer && Node.isNewExpression(initializer)
-          ? initializer.getExpression()
-          : initializer && Node.isCallExpression(initializer)
+        const expression =
+          initializer && Node.isNewExpression(initializer)
             ? initializer.getExpression()
-            : initializer;
-        const root = expression && (Node.isIdentifier(expression) ||
-          Node.isPropertyAccessExpression(expression)) ? accessParts(expression)?.[0] : null;
+            : initializer && Node.isCallExpression(initializer)
+              ? initializer.getExpression()
+              : initializer;
+        const root =
+          expression &&
+          (Node.isIdentifier(expression) ||
+            Node.isPropertyAccessExpression(expression))
+            ? accessParts(expression)?.[0]
+            : null;
         if (!root) continue;
         for (const locals of bindings.values()) {
           if (locals.has(root) && !locals.has(declaration.getName())) {
@@ -151,13 +230,16 @@ export function detectExternalServices(
       for (const declaration of source.getFunctions()) {
         const functionName = declaration.getName();
         if (!declaration.isExported() || !functionName) continue;
-        for (const returned of declaration.getDescendants().filter(Node.isReturnStatement)) {
+        for (const returned of declaration
+          .getDescendants()
+          .filter(Node.isReturnStatement)) {
           const expression = returned.getExpression();
-          const root = expression && Node.isCallExpression(expression)
-            ? accessParts(expression.getExpression())?.[0]
-            : expression && Node.isIdentifier(expression)
-              ? expression.getText()
-              : null;
+          const root =
+            expression && Node.isCallExpression(expression)
+              ? accessParts(expression.getExpression())?.[0]
+              : expression && Node.isIdentifier(expression)
+                ? expression.getText()
+                : null;
           if (!root) continue;
           for (const locals of bindings.values()) {
             if (locals.has(root) && !locals.has(functionName)) {
@@ -167,7 +249,9 @@ export function detectExternalServices(
           }
         }
       }
-      for (const imported of modules.imports.filter((item) => item.filePath === file.path && item.resolvedPath)) {
+      for (const imported of modules.imports.filter(
+        (item) => item.filePath === file.path && item.resolvedPath,
+      )) {
         const remote = fileBindings.get(imported.resolvedPath!);
         if (!remote) continue;
         for (const [name, locals] of remote) {
@@ -197,8 +281,11 @@ export function detectExternalServices(
       const method = parts.at(-1)!;
       const has = (name: ServiceName) => bindings.get(name)?.has(root) ?? false;
 
-      if (has("Supabase") && parts.includes("from") &&
-          ["select", "insert", "update", "delete"].includes(method)) {
+      if (
+        has("Supabase") &&
+        parts.includes("from") &&
+        ["select", "insert", "update", "delete"].includes(method)
+      ) {
         record("Supabase", file.path, method.toUpperCase());
       }
       if (has("Stripe") && parts.length >= 3 && STRIPE_HTTP_METHODS[method]) {
@@ -211,13 +298,19 @@ export function detectExternalServices(
         const options = call.getArguments()[0];
         if (options && Node.isObjectLiteralExpression(options)) {
           const property = options.getProperty("method");
-          const value = property && Node.isPropertyAssignment(property)
-            ? stringValue(property.getInitializer())?.toUpperCase() : null;
-          if (value && HTTP_METHODS.has(value.toLowerCase())) record("Axios", file.path, value);
+          const value =
+            property && Node.isPropertyAssignment(property)
+              ? stringValue(property.getInitializer())?.toUpperCase()
+              : null;
+          if (value && HTTP_METHODS.has(value.toLowerCase()))
+            record("Axios", file.path, value);
         }
       }
-      if (has("Prisma") && (parts.length >= 3 || method.startsWith("$")) &&
-          PRISMA_METHODS.has(method)) {
+      if (
+        has("Prisma") &&
+        (parts.length >= 3 || method.startsWith("$")) &&
+        PRISMA_METHODS.has(method)
+      ) {
         record("Prisma", file.path, method);
       }
       if (has("Firebase") && FIREBASE_METHODS.has(method)) {
@@ -225,7 +318,10 @@ export function detectExternalServices(
       }
       if (root === "fetch" && parts.length === 1) {
         // A locally declared function called fetch is not evidence of the Web API.
-        const localFetch = call.getExpression().getSymbol()?.getDeclarations()
+        const localFetch = call
+          .getExpression()
+          .getSymbol()
+          ?.getDeclarations()
           .some((declaration) => declaration.getSourceFile() === source);
         if (localFetch) continue;
         // A relative URL is this application's own route. Dynamic targets do
@@ -236,8 +332,10 @@ export function detectExternalServices(
         let methodName = "GET";
         if (options && Node.isObjectLiteralExpression(options)) {
           const property = options.getProperty("method");
-          const value = property && Node.isPropertyAssignment(property)
-            ? stringValue(property.getInitializer()) : null;
+          const value =
+            property && Node.isPropertyAssignment(property)
+              ? stringValue(property.getInitializer())
+              : null;
           if (!value) methodName = "";
           else methodName = value.toUpperCase();
         } else if (options) {
@@ -249,9 +347,14 @@ export function detectExternalServices(
 
     // AWS command constructors state the SDK operation explicitly. A generic
     // `.send()` call does not reveal which operation was sent.
-    for (const creation of source.getDescendants().filter(Node.isNewExpression)) {
+    for (const creation of source
+      .getDescendants()
+      .filter(Node.isNewExpression)) {
       const command = creation.getExpression().getText();
-      if (bindings.get("AWS SDK")?.has(command) && command.endsWith("Command")) {
+      if (
+        bindings.get("AWS SDK")?.has(command) &&
+        command.endsWith("Command")
+      ) {
         record("AWS SDK", file.path, command.slice(0, -"Command".length));
       }
     }
@@ -259,11 +362,15 @@ export function detectExternalServices(
 
   return SERVICE_ORDER.flatMap((name) => {
     const item = evidence.get(name);
-    return item ? [{
-      name,
-      category: SERVICE_CATEGORIES[name],
-      operations: [...item.operations].sort(),
-      filePaths: [...item.paths].sort(),
-    }] : [];
+    return item
+      ? [
+          {
+            name,
+            category: SERVICE_CATEGORIES[name],
+            operations: [...item.operations].sort(),
+            filePaths: [...item.paths].sort(),
+          },
+        ]
+      : [];
   });
 }

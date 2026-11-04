@@ -19,6 +19,8 @@ export interface GraphNode {
   label: string;
   type: GraphNodeType;
   category: FileCategory;
+  role?: string;
+  routeConventions?: string[];
 }
 
 export interface GraphEdge {
@@ -44,6 +46,18 @@ const nodeTypeByCategory: Record<FileCategory, GraphNodeType> = {
   Services: "service",
   Configuration: "configuration",
   Tests: "test",
+  "Render Boundaries": "component",
+  Metadata: "file",
+  Middleware: "service",
+  "Server Actions": "service",
+  State: "file",
+  Types: "file",
+  Styling: "file",
+  Assets: "file",
+  Content: "file",
+  Database: "file",
+  Infrastructure: "configuration",
+  Generated: "file",
   Other: "file",
 };
 
@@ -64,7 +78,10 @@ export function buildGraph(
     if (file.type !== "file" || nodeIdsByPath.has(file.path)) continue;
     const id = `file:${file.path}`;
     nodeIdsByPath.set(file.path, id);
-    nodes.push({ id, path: file.path, label: file.name, type: nodeTypeByCategory[file.category], category: file.category });
+    nodes.push({ id, path: file.path, label: file.name, type: nodeTypeByCategory[file.category], category: file.category,
+      ...(file.role ? { role: file.role } : {}),
+      ...(file.routeConventions?.length ? { routeConventions: file.routeConventions } : {}),
+    });
   }
 
   const edges: GraphEdge[] = [];

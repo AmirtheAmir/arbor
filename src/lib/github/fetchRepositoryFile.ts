@@ -25,9 +25,13 @@ export async function fetchRepositoryFile(
   );
 
   if (!response.ok) {
-    const details = (await response.json().catch(() => null)) as { message?: string } | null;
+    const details = (await response.json().catch(() => null)) as {
+      message?: string;
+    } | null;
     const reason = details?.message ? `: ${details.message}` : ".";
-    throw new Error(`GitHub file request failed for ${file.path} (${response.status})${reason}`);
+    throw new Error(
+      `GitHub file request failed for ${file.path} (${response.status})${reason}`,
+    );
   }
 
   const blob = (await response.json()) as GitHubBlobResponse;

@@ -35,7 +35,8 @@ export function RepositoryGraph({ fileClassification, moduleRelationships }: Rep
       setNodes(positioned.nodes.map((node) => ({
         id: node.id,
         type: node.type,
-        data: { label: node.label, category: node.category, path: node.path },
+        data: { label: node.label, category: node.category, role: node.role,
+          routeConventions: node.routeConventions, path: node.path },
         position: node.position,
       })));
       setEdges(positioned.edges.map(({ id, source, target }) => ({ id, source, target })));

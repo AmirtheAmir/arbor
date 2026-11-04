@@ -5,7 +5,10 @@ import {
   RepositoryArchiveExtractor,
   RepositoryArchiveLimitError,
 } from "@/lib/github/extractRepositoryArchive";
-import type { ModuleAliasConfig, ModuleSourceFile } from "@/types/moduleRelationships";
+import type {
+  ModuleAliasConfig,
+  ModuleSourceFile,
+} from "@/types/moduleRelationships";
 import type { RepositoryData } from "@/types/repository";
 
 // Separate limits cap the compressed download, requested files, and extracted data.
@@ -32,15 +35,23 @@ export async function fetchRepositoryArchive(
   sourcePaths: Set<string>,
 ): Promise<{ sourceFiles: ModuleSourceFile[]; config?: ModuleAliasConfig }> {
   if (sourcePaths.size > MAX_SOURCE_FILES) {
-    throw new RepositoryArchiveLimitError("Repository exceeds the source-file count limit.");
+    throw new RepositoryArchiveLimitError(
+      "Repository exceeds the source-file count limit.",
+    );
   }
 
-  const ref = repository.defaultBranch.split("/").map(encodeURIComponent).join("/");
+  const ref = repository.defaultBranch
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
   const url = `https://github.com/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}/archive/refs/heads/${ref}.tar.gz`;
   // This creates a download URL using the repository owner, name, and default branch. https://github.com/example/my-app/archive/refs/heads/main.tar.gz
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), ARCHIVE_TIMEOUT_MS);
-  const extractor = new RepositoryArchiveExtractor(sourcePaths, extractionLimits);
+  const extractor = new RepositoryArchiveExtractor(
+    sourcePaths,
+    extractionLimits,
+  );
 
   try {
     const response = await fetch(url, { signal: controller.signal });
@@ -51,7 +62,9 @@ export async function fetchRepositoryArchive(
 
     const contentLength = Number(response.headers.get("content-length"));
     if (contentLength > MAX_ARCHIVE_BYTES) {
-      throw new RepositoryArchiveLimitError("Repository archive exceeds the download-size limit.");
+      throw new RepositoryArchiveLimitError(
+        "Repository archive exceeds the download-size limit.",
+      );
     }
 
     let archiveBytes = 0;
@@ -62,7 +75,9 @@ export async function fetchRepositoryArchive(
         archiveBytes += chunk.length;
         callback(
           archiveBytes > MAX_ARCHIVE_BYTES
-            ? new RepositoryArchiveLimitError("Repository archive exceeds the download-size limit.")
+            ? new RepositoryArchiveLimitError(
+                "Repository archive exceeds the download-size limit.",
+              )
             : null,
           chunk,
         );
@@ -89,7 +104,7 @@ export async function fetchRepositoryArchive(
       { signal: controller.signal },
     );
     // A successful pipeline means all chunks arrived; finish verifies the tar end.
-//Streaming, For example, if GitHub sends 64 KB of compressed data, Node.js can begin processing it while the rest is still downloading.
+    //Streaming, For example, if GitHub sends 64 KB of compressed data, Node.js can begin processing it while the rest is still downloading.
     return extractor.finish();
   } catch (error) {
     // Abort remaining network work and drop buffered source text on failure.

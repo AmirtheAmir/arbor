@@ -12,7 +12,8 @@ const NODE_SPACING = 48;
 
 // The file card wraps long names. Reserve enough height without changing its styling.
 function nodeHeight(node: GraphNode): number {
-  return Math.max(MIN_NODE_HEIGHT, 40 + Math.ceil(node.label.length / 12) * 20);
+  return Math.max(MIN_NODE_HEIGHT, 40 + Math.ceil(node.label.length / 12) * 20 +
+    (node.role ? 18 : 0) + (node.routeConventions?.length ?? 0) * 18);
 }
 
 function fallbackLayout(graph: RepositoryGraph): PositionedGraph {

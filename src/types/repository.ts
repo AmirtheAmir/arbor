@@ -49,10 +49,31 @@ export type FileCategory =
   | "Services"
   | "Configuration"
   | "Tests"
+  | "Render Boundaries"
+  | "Metadata"
+  | "Middleware"
+  | "Server Actions"
+  | "State"
+  | "Types"
+  | "Styling"
+  | "Assets"
+  | "Content"
+  | "Database"
+  | "Infrastructure"
+  | "Generated"
   | "Other";
+
+export interface FileSourceEvidence {
+  hasUseServerDirective?: boolean;
+  declarationsOnly?: boolean;
+  createsContext?: boolean;
+  providesContext?: boolean;
+}
 
 export interface ClassifiedRepositoryFile extends RepositoryTreeItem {
   category: FileCategory;
+  role: string;
+  routeConventions?: string[];
 }
 
 export interface RepositoryFileClassification {
@@ -76,6 +97,7 @@ export interface ExternalService {
 }
 
 export interface RepositoryAnalysisResult extends ModuleAnalysisResult {
+  fileClassification: RepositoryFileClassification;
   entryPoints: RepositoryEntryPoint[];
   externalServices: ExternalService[];
 }

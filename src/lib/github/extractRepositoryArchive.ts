@@ -1,4 +1,7 @@
-import type { ModuleAliasConfig, ModuleSourceFile } from "@/types/moduleRelationships";
+import type {
+  ModuleAliasConfig,
+  ModuleSourceFile,
+} from "@/types/moduleRelationships";
 
 // Tar headers and entry padding are aligned to 512-byte blocks.
 const TAR_BLOCK_SIZE = 512;
@@ -47,10 +50,7 @@ export class RepositoryArchiveExtractor {
   private readonly foundSourcePaths = new Set<string>();
 
   /** Stores the paths to keep and the caller's resource limits for each write. */
-  constructor(
-    sourcePaths: Set<string>,
-    limits: ArchiveExtractionLimits,
-  ) {
+  constructor(sourcePaths: Set<string>, limits: ArchiveExtractionLimits) {
     this.sourcePaths = sourcePaths;
     this.limits = limits;
   }
@@ -63,7 +63,9 @@ export class RepositoryArchiveExtractor {
   write(chunk: Buffer): void {
     this.totalBytes += chunk.length;
     if (this.totalBytes > this.limits.maxUncompressedBytes) {
-      throw new RepositoryArchiveLimitError("Repository archive exceeds the uncompressed size limit.");
+      throw new RepositoryArchiveLimitError(
+        "Repository archive exceeds the uncompressed size limit.",
+      );
     }
 
     let offset = 0;
@@ -71,7 +73,12 @@ export class RepositoryArchiveExtractor {
       if (this.remainingBytes > 0) {
         const length = Math.min(this.remainingBytes, chunk.length - offset);
         if (this.entryBuffer) {
-          chunk.copy(this.entryBuffer, this.entryBytes, offset, offset + length);
+          chunk.copy(
+            this.entryBuffer,
+            this.entryBytes,
+            offset,
+            offset + length,
+          );
           this.entryBytes += length;
         }
         this.remainingBytes -= length;
@@ -82,7 +89,10 @@ export class RepositoryArchiveExtractor {
         this.paddingBytes -= length;
         offset += length;
       } else {
-        const length = Math.min(TAR_BLOCK_SIZE - this.headerBytes, chunk.length - offset);
+        const length = Math.min(
+          TAR_BLOCK_SIZE - this.headerBytes,
+          chunk.length - offset,
+        );
         chunk.copy(this.header, this.headerBytes, offset, offset + length);
         this.headerBytes += length;
         offset += length;
@@ -105,7 +115,9 @@ export class RepositoryArchiveExtractor {
     }
 
     if (this.foundSourcePaths.size !== this.sourcePaths.size) {
-      const missing = [...this.sourcePaths].find((path) => !this.foundSourcePaths.has(path));
+      const missing = [...this.sourcePaths].find(
+        (path) => !this.foundSourcePaths.has(path),
+      );
       throw new Error(`Repository archive is missing ${missing}.`);
     }
 
@@ -144,7 +156,9 @@ export class RepositoryArchiveExtractor {
 
     this.entryCount += 1;
     if (this.entryCount > this.limits.maxEntries) {
-      throw new RepositoryArchiveLimitError("Repository archive exceeds the file-count limit.");
+      throw new RepositoryArchiveLimitError(
+        "Repository archive exceeds the file-count limit.",
+      );
     }
 
     const sizeText = this.readString(124, 12).trim();
@@ -169,7 +183,9 @@ export class RepositoryArchiveExtractor {
     if (type === "x" || type === "L") {
       // These metadata entries supply the path of the next regular file.
       if (size > MAX_METADATA_BYTES) {
-        throw new RepositoryArchiveLimitError("Repository archive metadata exceeds the size limit.");
+        throw new RepositoryArchiveLimitError(
+          "Repository archive metadata exceeds the size limit.",
+        );
       }
       this.entryKind = type === "x" ? "pax" : "long-name";
       this.entryBuffer = Buffer.alloc(size);
@@ -186,11 +202,15 @@ export class RepositoryArchiveExtractor {
 
       if (this.entryKind) {
         if (size > this.limits.maxFileBytes) {
-          throw new RepositoryArchiveLimitError(`Repository source file exceeds the size limit: ${path}.`);
+          throw new RepositoryArchiveLimitError(
+            `Repository source file exceeds the size limit: ${path}.`,
+          );
         }
         this.extractedBytes += size;
         if (this.extractedBytes > this.limits.maxExtractedBytes) {
-          throw new RepositoryArchiveLimitError("Repository source files exceed the extracted-size limit.");
+          throw new RepositoryArchiveLimitError(
+            "Repository source files exceed the extracted-size limit.",
+          );
         }
         this.entryBuffer = Buffer.alloc(size);
       }
@@ -198,7 +218,8 @@ export class RepositoryArchiveExtractor {
 
     this.remainingBytes = size;
     // Tar rounds each entry's data up to a complete block.
-    this.paddingBytes = (TAR_BLOCK_SIZE - (size % TAR_BLOCK_SIZE)) % TAR_BLOCK_SIZE;
+    this.paddingBytes =
+      (TAR_BLOCK_SIZE - (size % TAR_BLOCK_SIZE)) % TAR_BLOCK_SIZE;
     if (size === 0) this.finishEntry();
   }
 
@@ -212,7 +233,8 @@ export class RepositoryArchiveExtractor {
       } else if (this.entryKind === "config") {
         this.configFiles.set(this.entryPath, content);
       } else if (this.entryKind === "pax") {
-        this.nextPath = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(content)?.[1] ?? null;
+        this.nextPath =
+          /(?:^|\n)\d+ path=([^\n]*)\n/.exec(content)?.[1] ?? null;
       } else if (this.entryKind === "long-name") {
         this.nextPath = content.split("\0", 1)[0].trimEnd();
       }
@@ -226,6 +248,9 @@ export class RepositoryArchiveExtractor {
 
   /** Reads a null-terminated string field from the current tar header. */
   private readString(offset: number, length: number): string {
-    return this.header.subarray(offset, offset + length).toString("utf8").split("\0", 1)[0];
+    return this.header
+      .subarray(offset, offset + length)
+      .toString("utf8")
+      .split("\0", 1)[0];
   }
 }
