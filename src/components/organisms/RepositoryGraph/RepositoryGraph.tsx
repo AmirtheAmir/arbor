@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MarkerType, ReactFlow, useEdgesState, useNodesState, type Viewport } from "@xyflow/react";
+import { MarkerType, ReactFlow, useEdgesState, useNodesState, useNodesInitialized, type Viewport } from "@xyflow/react";
 import { fileGraphNodeTypes, type FileFlowNode, type FileGraphPort } from "@/components/molecules/FileGraphNode/FileGraphNode";
 import { repositoryGraphEdgeTypes, type RepositoryFlowEdge } from "@/components/molecules/RepositoryGraphEdge/RepositoryGraphEdge";
 import { buildGraph } from "@/components/organisms/RepositoryGraph/visualization/buildGraph";
@@ -13,6 +13,7 @@ import type { RepositoryFileClassification } from "@/types/repository";
 interface RepositoryGraphProps {
   fileClassification: RepositoryFileClassification;
   moduleRelationships: ModuleAnalysisResult | null;
+  onReady?: () => void;
 }
 
 const EMPTY_MODULE_ANALYSIS: ModuleAnalysisResult = {
@@ -21,7 +22,30 @@ const EMPTY_MODULE_ANALYSIS: ModuleAnalysisResult = {
   relationships: [],
 };
 
-export function RepositoryGraph({ fileClassification, moduleRelationships }: RepositoryGraphProps) {
+/** Wait for measured nodes and a paint opportunity before completing loading. */
+function RepositoryGraphReady({ revision, empty, onReady }: {
+  revision: number; empty: boolean; onReady?: () => void;
+}) {
+  const initialized = useNodesInitialized();
+  const reportedRevision = useRef(0);
+  useEffect(() => {
+    if (!onReady || revision === 0 || reportedRevision.current === revision || (!empty && !initialized)) return;
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        reportedRevision.current = revision;
+        onReady();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame(secondFrame);
+    };
+  }, [revision, empty, initialized, onReady]);
+  return null;
+}
+
+export function RepositoryGraph({ fileClassification, moduleRelationships, onReady }: RepositoryGraphProps) {
   const graph = useMemo(
     () => buildGraph(fileClassification, moduleRelationships ?? EMPTY_MODULE_ANALYSIS),
     [fileClassification, moduleRelationships],
@@ -143,7 +167,9 @@ export function RepositoryGraph({ fileClassification, moduleRelationships }: Rep
         zoomOnPinch
         minZoom={0.001}
         style={{ backgroundColor: "var(--color-background-primary)" }}
-      />
+      >
+        <RepositoryGraphReady revision={layoutRevision} empty={nodes.length === 0} onReady={onReady} />
+      </ReactFlow>
     </div>
   );
 }

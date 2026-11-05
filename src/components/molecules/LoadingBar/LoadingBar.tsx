@@ -17,7 +17,7 @@ export function LoadingBar({ progress }: LoadingBarProps) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={progress}
-      className="flex items-center gap-0.5"
+      className="flex items-center gap-px"
     >
       <LoadingPercentage value={progress} />
       <div className="flex gap-1" aria-hidden="true">

@@ -3,8 +3,9 @@ import { fetchRepositoryFile } from "@/components/organisms/RepositoryInput/gith
 import { fetchRepositoryTree } from "@/components/organisms/RepositoryInput/github/fetchRepositoryTree";
 import { detectTechStack } from "@/components/organisms/RepositoryDetail/analysis/detectTechStack";
 import { classifyRepositoryFiles } from "@/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles";
+import { readRepositoryAnalysis, type RepositoryProgressStage } from "@/components/organisms/RepositoryInput/github/repositoryProgress";
 import type { ModuleAnalysisResult } from "@/types/moduleRelationships";
-import type { LoadedRepository, PackageManifest, RepositoryAnalysisResult, TechStack } from "@/types/repository";
+import type { LoadedRepository, PackageManifest, TechStack } from "@/types/repository";
 
 /**
  * Coordinates the data needed for the repository view: metadata, tree,
@@ -12,10 +13,16 @@ import type { LoadedRepository, PackageManifest, RepositoryAnalysisResult, TechS
  * The root package.json is read only when present. Module analysis is
  * supplemental, so a failed analysis request does not hide the repository.
  */
-export async function loadRepository(owner: string, name: string): Promise<LoadedRepository> {
+export async function loadRepository(
+  owner: string,
+  name: string,
+  onProgress?: (stage: RepositoryProgressStage) => void,
+): Promise<LoadedRepository> {
   const repository = await fetchRepository(owner, name);
+  onProgress?.("repository");
   const tree = await fetchRepositoryTree(repository);
   let fileClassification = classifyRepositoryFiles(tree);
+  onProgress?.("tree");
 
   console.log("Arbor repository file classification:", fileClassification);
 
@@ -29,18 +36,23 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
     const manifest = JSON.parse(contents) as PackageManifest;
     techStack = detectTechStack(manifest);
   }
+  onProgress?.("techStack");
 
   let moduleRelationships: ModuleAnalysisResult | null = null;
   let entryPoints: LoadedRepository["entryPoints"] = [];
   let externalServices: LoadedRepository["externalServices"] = [];
+  let detailsReported = false;
   try {
     const response = await fetch("/api/analyze-modules", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
       body: JSON.stringify({ repository, tree }),
     });
     if (response.ok) {
-      const analysis = (await response.json()) as RepositoryAnalysisResult;
+      const analysis = await readRepositoryAnalysis(response, (stage) => {
+        if (stage === "details") detailsReported = true;
+        onProgress?.(stage);
+      });
       fileClassification = analysis.fileClassification;
       moduleRelationships = {
         imports: analysis.imports,
@@ -54,6 +66,9 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
   } catch {
     // Module analysis is supplemental; repository details remain available.
   }
+  // Supplemental analysis may be unavailable; the existing fallback is now ready
+  // for graph layout. Never report graph completion from the data loader.
+  if (!detailsReported) onProgress?.("details");
 
   return { repository, tree, techStack, fileClassification, moduleRelationships, entryPoints, externalServices };
 }

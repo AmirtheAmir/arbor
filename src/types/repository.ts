@@ -128,6 +128,6 @@ export interface LoadedRepository {
 
 export type RepositoryInputState =
   | { status: "idle"; url: string }
-  | { status: "loading"; url: string; startedAt: number; progress: number }
+  | { status: "loading"; url: string; progress: number; loadedRepository?: LoadedRepository }
   | { status: "success"; url: string; loadedRepository: LoadedRepository }
   | { status: "error"; url: string };

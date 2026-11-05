@@ -95,7 +95,7 @@ flowchart TD
 | [`src/app/layout.tsx`](src/app/layout.tsx) | Sets up the page, Rajdhani font, and Material Icons stylesheet. | The shared font and icons. |
 | [`src/app/globals.css`](src/app/globals.css) | Defines the colors and `font-h1`, `font-h7`, and `font-h8` text styles and loads React Flow's stylesheet. | The overall colors, typography, and graph interactions. |
 | [`src/app/page.tsx`](src/app/page.tsx) | Adds the page background and places `RepositoryInput` on the page. | The repository area on the light background. |
-| [`src/components/organisms/RepositoryInput/RepositoryInput.tsx`](src/components/organisms/RepositoryInput/RepositoryInput.tsx) | Holds one status-driven state: idle, loading, success, or error. Handles the form, progress timer, and switch from loading to overview. | The input area, then the loading bar or overview below it. |
+| [`src/components/organisms/RepositoryInput/RepositoryInput.tsx`](src/components/organisms/RepositoryInput/RepositoryInput.tsx) | Holds one status-driven state: idle, loading, success, or error. Handles the form, completed-stage progress, and graph-readiness switch from loading to overview. | The input area, then the loading bar or overview below it. |
 | [`src/components/molecules/RepositoryInputField/RepositoryInputField.tsx`](src/components/molecules/RepositoryInputField/RepositoryInputField.tsx) | Combines the fixed `https://` prefix, editable URL suffix, and button. It removes a pasted or typed protocol prefix. | The GitHub URL box and button. |
 | [`src/components/molecules/RepositoryInputField/RepositoryInputField.module.css`](src/components/molecules/RepositoryInputField/RepositoryInputField.module.css) | Styles the input and browser autofill text. | The input text color and autofill appearance. |
 | [`src/components/atoms/VisualizeButton.tsx`](src/components/atoms/VisualizeButton.tsx) | Shows **Visualize**, **Loading**, or **Clear** based on the state it receives. Clear calls the callback passed down from `RepositoryInput`. | The button label and clear icon. |
@@ -117,7 +117,7 @@ flowchart TD
 | [`src/components/organisms/RepositoryInput/github/fetchRepository.ts`](src/components/organisms/RepositoryInput/github/fetchRepository.ts) | Checks that the text is a GitHub repository URL, then requests data from the GitHub API and selects the fields the app needs. | Nothing directly; it supplies data for the overview. |
 | [`src/components/organisms/RepositoryInput/github/fetchRepositoryTree.ts`](src/components/organisms/RepositoryInput/github/fetchRepositoryTree.ts) | Requests the default branch's recursive Git tree and turns its entries into files and directories. It rejects truncated responses. | The tree supplies file and folder counts and entry points. |
 | [`src/components/organisms/RepositoryInput/github/fetchRepositoryFile.ts`](src/components/organisms/RepositoryInput/github/fetchRepositoryFile.ts) | Fetches the root `package.json` by its SHA from GitHub and decodes its Base64 content. | Nothing directly. |
-| [`src/components/organisms/RepositoryInput/github/fetchRepositoryArchive.ts`](src/components/organisms/RepositoryInput/github/fetchRepositoryArchive.ts) | Downloads one public `.tar.gz` archive and streams it through bounded decompression in server memory. | Nothing directly. |
+| [`src/components/organisms/RepositoryInput/github/fetchRepositoryArchive.ts`](src/components/organisms/RepositoryInput/github/fetchRepositoryArchive.ts) | Downloads one public `.tar.gz` archive directly from GitHub's codeload host and streams it through bounded decompression in server memory. | Nothing directly. |
 | [`src/components/organisms/RepositoryInput/github/extractRepositoryArchive.ts`](src/components/organisms/RepositoryInput/github/extractRepositoryArchive.ts) | Reads tar entries in memory and retains selected code, stylesheet, and SVG/HTML text plus the root TS/JS config. | Nothing directly. |
 | [`src/components/organisms/RepositoryDetail/analysis/detectTechStack.ts`](src/components/organisms/RepositoryDetail/analysis/detectTechStack.ts) | Looks at `dependencies` and `devDependencies` in `package.json` for the initial eight technologies. | Supplies the Tech Stack names. |
 | [`src/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles.ts`](src/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles.ts) | Classifies each unique file path into one of twelve categories using formats, conventions, and optional source evidence. | Supplies graph categories. |
@@ -130,7 +130,8 @@ flowchart TD
 | [`src/components/organisms/RepositoryDetail/analysis/detectEntryPoints.ts`](src/components/organisms/RepositoryDetail/analysis/detectEntryPoints.ts) | Combines tree paths, file categories, and module imports to detect Next.js routes and React application starts. | Supplies paths, entry types, and route patterns. |
 | [`src/components/organisms/RepositoryDetail/analysis/detectExternalServices.ts`](src/components/organisms/RepositoryDetail/analysis/detectExternalServices.ts) | Reuses the parsed source files to identify SDK and HTTP client integrations and operations supported by source calls. | Supplies service names and operations. |
 | [`src/app/api/analyze-modules/route.ts`](src/app/api/analyze-modules/route.ts) | Validates requests, limits concurrency, extracts analysis text, runs shared-project analysis and releases source references. | Supplies refined classification, relationships, entry points, and services. |
-| [`src/components/organisms/RepositoryInput/github/loadRepository.ts`](src/components/organisms/RepositoryInput/github/loadRepository.ts) | Coordinates loading and merges successful server analysis into the initial result. | Supplies the overview and file graph. |
+| [`src/components/organisms/RepositoryInput/github/repositoryProgress.ts`](src/components/organisms/RepositoryInput/github/repositoryProgress.ts) | Defines seven weighted checkpoints and decodes streamed analysis records across arbitrary network chunks. | Supplies real progress percentages; graph completion remains a UI event. |
+| [`src/components/organisms/RepositoryInput/github/loadRepository.ts`](src/components/organisms/RepositoryInput/github/loadRepository.ts) | Reports client loading checkpoints, reads streamed server progress, and merges successful analysis into the initial result. | Supplies the overview and file graph. |
 | [`src/types/repository.ts`](src/types/repository.ts) | Describes repository data, categories, source evidence, classifications, analysis results, and loaded state. | Nothing directly; it helps TypeScript check the data. |
 | [`src/types/moduleRelationships.ts`](src/types/moduleRelationships.ts) | Describes imports, exports, the shared reference resolver, and import, re-export, stylesheet-import, and asset-reference relationships. | Nothing directly; it helps TypeScript check the data. |
 
@@ -152,6 +153,26 @@ The server runs this sequence:
 8. Release retained source and config strings and decrement the active-analysis count in `finally`.
 
 On a successful response, the loader replaces its initial classification and adds relationships, entry points, and external services. If supplemental analysis fails, it returns the initial classification with `moduleRelationships: null` and empty entry-point and service lists. Repository loading can still succeed.
+
+## Loading checkpoints
+
+Progress advances when work completes, without a simulated timer or minimum loading delay:
+
+| Completed work | Cumulative progress |
+| --- | --- |
+| Repository details | 5% |
+| File tree and initial classification | 15% |
+| Root package manifest and technology detection, when available | 20% |
+| Archive download and extraction | 65% |
+| Module and resource relationships | 85% |
+| Source-based classification, entry points, and services | 95% |
+| Graph layout, node initialization, and a paint opportunity | 100% |
+
+The loader requests `application/x-ndjson` from `/api/analyze-modules`. The route streams progress at the three server checkpoints and ends with a result or an error record. Stream errors include their status in the record because HTTP headers have already been sent; ordinary JSON callers retain the existing HTTP status codes. Both formats share the same analysis, concurrency limit, and source cleanup.
+
+The loading bar remains at the latest completed checkpoint while the next stage runs. Missing optional package data completes its stage without a request. If supplemental analysis fails, the existing fallback data proceeds to graph preparation; it does not claim successful archive or relationship analysis. The bar reaches 95% when fallback preparation is complete and 100% only after its graph is ready.
+
+`RepositoryGraph.tsx` prepares the graph while its container remains transparent and measurable. It signals readiness after layout and React Flow node initialization, allowing rendering to settle before the input switches to success and reveals the graph and overview. The existing loading bar styling and atom components are unchanged.
 
 ## File classification
 
@@ -196,6 +217,9 @@ Alongside static imports and re-exports, supported evidence includes literal dyn
 
 ## Archive bounds and failure behavior
 
-Archive processing runs in server memory. Current limits are 32 MiB compressed, 128 MiB decompressed, 24 MiB retained analysis/config text, 2 MiB per selected file, 1,000 selected analysis files, 10,000 archive entries, a 30-second download/extraction timeout, and two concurrent analyses per server process.
+Archive processing runs in server memory. Current limits are 32 MiB compressed, 128 MiB decompressed, 24 MiB retained analysis/config text, 2 MiB per selected file, 1,000 selected analysis files, 10,000 archive entries, a 120-second total download/extraction timeout and a separate 30-second no-progress timeout, and two concurrent analyses per server process.
 
 The analysis route returns `400` for invalid requests, `429` when concurrency is exhausted, `413` for archive limits, `504` for aborts/timeouts, and `502` for other analysis or upstream failures. These supplemental failures preserve the initial repository result. Failures fetching required repository data, an invalid root package manifest, or a truncated tree prevent a successful load; the current UI has no visible error message.
+
+
+The archive deadlines can be set with server environment variables `ARBOR_ARCHIVE_TIMEOUT_MS` and `ARBOR_ARCHIVE_IDLE_TIMEOUT_MS`. Each accepts integer milliseconds from 1,000 to 600,000; invalid values fall back to the defaults. Download progress resets only the idle deadline. Timeouts report the response/download stage and compressed bytes received, and the API logs those details with the repository name. A slow but progressing archive can therefore continue beyond 30 seconds while stalled downloads still stop promptly.

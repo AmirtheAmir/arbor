@@ -15,7 +15,20 @@ import type { RepositoryData } from "@/types/repository";
 const MEBIBYTE = 1024 * 1024;
 const MAX_ARCHIVE_BYTES = 32 * MEBIBYTE;
 const MAX_SOURCE_FILES = 1000;
-const ARCHIVE_TIMEOUT_MS = 30_000;
+const ARCHIVE_TIMEOUT_MS = 120_000;
+const ARCHIVE_IDLE_TIMEOUT_MS = 30_000;
+
+export class RepositoryArchiveTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AbortError";
+  }
+}
+
+function configuredTimeout(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value >= 1000 && value <= 600_000 ? value : fallback;
+}
 
 const extractionLimits = {
   maxUncompressedBytes: 128 * MEBIBYTE,
@@ -44,10 +57,22 @@ export async function fetchRepositoryArchive(
     .split("/")
     .map(encodeURIComponent)
     .join("/");
-  const url = `https://github.com/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}/archive/refs/heads/${ref}.tar.gz`;
-  // This creates a download URL using the repository owner, name, and default branch. https://github.com/example/my-app/archive/refs/heads/main.tar.gz
+  const url = `https://codeload.github.com/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}/tar.gz/refs/heads/${ref}`;
+  // Request the public archive host directly, avoiding the github.com redirect.
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), ARCHIVE_TIMEOUT_MS);
+  const timeoutMs = configuredTimeout("ARBOR_ARCHIVE_TIMEOUT_MS", ARCHIVE_TIMEOUT_MS);
+  const idleTimeoutMs = configuredTimeout("ARBOR_ARCHIVE_IDLE_TIMEOUT_MS", ARCHIVE_IDLE_TIMEOUT_MS);
+  let archiveBytes = 0;
+  let stage = "waiting for GitHub to respond";
+  let timeoutError: RepositoryArchiveTimeoutError | null = null;
+  const abortDownload = (reason: string) => {
+    timeoutError = new RepositoryArchiveTimeoutError(
+      `GitHub archive timed out ${stage}: ${reason}; received ${archiveBytes} compressed bytes.`,
+    );
+    controller.abort(timeoutError);
+  };
+  const timeout = setTimeout(() => abortDownload(`total limit ${timeoutMs / 1000}s`), timeoutMs);
+  const idleTimeout = setTimeout(() => abortDownload(`no download progress for ${idleTimeoutMs / 1000}s`), idleTimeoutMs);
   const extractor = new RepositoryArchiveExtractor(
     sourcePaths,
     extractionLimits,
@@ -59,6 +84,8 @@ export async function fetchRepositoryArchive(
     if (!response.ok || !response.body) {
       throw new Error(`GitHub archive download failed (${response.status}).`);
     }
+    stage = "while downloading or extracting the archive";
+    idleTimeout.refresh();
 
     const contentLength = Number(response.headers.get("content-length"));
     if (contentLength > MAX_ARCHIVE_BYTES) {
@@ -67,12 +94,12 @@ export async function fetchRepositoryArchive(
       );
     }
 
-    let archiveBytes = 0;
     // Count actual compressed bytes because Content-Length may be absent or wrong.
     const countArchiveBytes = new Transform({
       // Passing the same chunk onward preserves streaming and backpressure.
       transform(chunk: Buffer, _encoding, callback) {
         archiveBytes += chunk.length;
+        idleTimeout.refresh();
         callback(
           archiveBytes > MAX_ARCHIVE_BYTES
             ? new RepositoryArchiveLimitError(
@@ -110,8 +137,9 @@ export async function fetchRepositoryArchive(
     // Abort remaining network work and drop buffered source text on failure.
     controller.abort();
     extractor.release();
-    throw error;
+    throw timeoutError ?? error;
   } finally {
     clearTimeout(timeout);
+    clearTimeout(idleTimeout);
   }
 }

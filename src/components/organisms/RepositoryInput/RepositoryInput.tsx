@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { LoadingBar } from "@/components/molecules/LoadingBar/LoadingBar";
 import { RepositoryInputField } from "@/components/molecules/RepositoryInputField/RepositoryInputField";
 import { RepositoryGraph } from "@/components/organisms/RepositoryGraph/RepositoryGraph";
@@ -7,24 +7,22 @@ import { RepositoryOverview } from "@/components/organisms/RepositoryOverview/Re
 import type { VisualizeButtonState } from "@/components/atoms/VisualizeButton";
 import { parseGitHubRepositoryUrl } from "@/components/organisms/RepositoryInput/github/fetchRepository";
 import { loadRepository } from "@/components/organisms/RepositoryInput/github/loadRepository";
+import { REPOSITORY_PROGRESS } from "@/components/organisms/RepositoryInput/github/repositoryProgress";
 import type { RepositoryInputState } from "@/types/repository";
 import styles from "./RepositoryInput.module.css";
 
-const MINIMUM_LOADING_MS = 3000;
-const PROGRESS_STEP = 5;
 const INITIAL_STATE: RepositoryInputState = { status: "idle", url: "" };
 
 export function RepositoryInput() {
   const [state, setState] = useState<RepositoryInputState>(INITIAL_STATE);
   const loading = state.status === "loading";
   const loadedRepository =
-    state.status === "success" ? state.loadedRepository : null;
+    state.status === "success" || state.status === "loading" ? state.loadedRepository ?? null : null;
   const progress = loading
     ? state.progress
     : state.status === "success"
       ? 100
       : 0;
-  const startedAt = loading ? state.startedAt : null;
 
   const buttonState: VisualizeButtonState = loading
     ? "loading"
@@ -34,28 +32,11 @@ export function RepositoryInput() {
         ? "default"
         : "disabled";
 
-  useEffect(() => {
-    if (startedAt === null) return;
-
-    const updateProgress = () => {
-      const elapsed = Date.now() - startedAt;
-      const steps = Math.floor(
-        (elapsed / MINIMUM_LOADING_MS) * (100 / PROGRESS_STEP),
-      );
-      const nextProgress = Math.min(100, steps * PROGRESS_STEP);
-      setState((current) =>
-        current.status === "loading" &&
-        current.startedAt === startedAt &&
-        current.progress !== nextProgress
-          ? { ...current, progress: nextProgress }
-          : current,
-      );
-    };
-
-    updateProgress();
-    const interval = window.setInterval(updateProgress, 50);
-    return () => window.clearInterval(interval);
-  }, [startedAt]);
+  const handleGraphReady = useCallback(() => {
+    setState((current) => current.status === "loading" && current.loadedRepository
+      ? { status: "success", url: current.url, loadedRepository: current.loadedRepository }
+      : current);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,24 +47,21 @@ export function RepositoryInput() {
     if (!parsed) return;
 
     const submittedUrl = state.url;
-    const startedAt = Date.now();
-    setState({ status: "loading", url: submittedUrl, startedAt, progress: 0 });
-
-    let outcome: RepositoryInputState;
+    setState({ status: "loading", url: submittedUrl, progress: 0 });
 
     try {
-      const loadedRepository = await loadRepository(parsed.owner, parsed.name);
-      outcome = { status: "success", url: submittedUrl, loadedRepository };
+      const loadedRepository = await loadRepository(parsed.owner, parsed.name, (stage) => {
+        const nextProgress = Math.min(REPOSITORY_PROGRESS.details, REPOSITORY_PROGRESS[stage]);
+        setState((current) => current.status === "loading" && current.url === submittedUrl && nextProgress > current.progress
+          ? { ...current, progress: nextProgress }
+          : current);
+      });
+      setState((current) => current.status === "loading" && current.url === submittedUrl
+        ? { ...current, loadedRepository, progress: REPOSITORY_PROGRESS.details }
+        : current);
     } catch {
-      outcome = { status: "error", url: submittedUrl };
-    } finally {
-      const remaining = MINIMUM_LOADING_MS - (Date.now() - startedAt);
-      if (remaining > 0) {
-        await new Promise((resolve) => setTimeout(resolve, remaining));
-      }
+      setState({ status: "error", url: submittedUrl });
     }
-
-    setState(outcome);
   }
 
   function handleInputChange(value: string) {
@@ -110,19 +88,20 @@ export function RepositoryInput() {
             >
               <LoadingBar progress={progress} />
             </div>
-            {loadedRepository && (
+            {state.status === "success" && (
               <div className={`col-start-1 row-start-1 min-h-0 ${styles.overview}`}>
-                <RepositoryOverview loadedRepository={loadedRepository} />
+                <RepositoryOverview loadedRepository={state.loadedRepository} />
               </div>
             )}
           </div>
         )}
       </div>
       {loadedRepository && (
-        <div className="h-80 min-h-0 min-w-0 shrink-0 md:h-full md:flex-1">
+        <div aria-hidden={loading} className={`h-80 min-h-0 min-w-0 shrink-0 md:h-full md:flex-1 ${loading ? "opacity-0 pointer-events-none" : ""}`}>
           <RepositoryGraph
             fileClassification={loadedRepository.fileClassification}
             moduleRelationships={loadedRepository.moduleRelationships}
+            onReady={handleGraphReady}
           />
         </div>
       )}
