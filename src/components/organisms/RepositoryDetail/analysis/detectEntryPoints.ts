@@ -37,8 +37,8 @@ export function detectEntryPoints(
   classification: RepositoryFileClassification,
   modules: ModuleAnalysisResult,
 ): RepositoryEntryPoint[] {
-  const categories = new Map(
-    classification.files.map((file) => [file.path, file.category]),
+  const classifications = new Map(
+    classification.files.map((file) => [file.path, file]),
   );
   const reactBootstrapFiles = new Set(
     modules.imports
@@ -55,7 +55,7 @@ export function detectEntryPoints(
     if (
       item.type !== "file" ||
       !ROUTE_EXTENSION.test(item.path) ||
-      categories.get(item.path) === "Tests"
+      classifications.get(item.path)?.category === "Testing"
     )
       continue;
 
@@ -65,19 +65,19 @@ export function detectEntryPoints(
       const fileName = segments.pop()!.replace(ROUTE_EXTENSION, "");
       // Next.js private folders are not part of the route tree.
       if (segments.some((segment) => segment.startsWith("_"))) continue;
-      if (fileName === "page" && categories.get(item.path) === "Pages") {
+      if (fileName === "page" && classifications.get(item.path)?.role === "App Router page") {
         const route = routeFromSegments(segments);
         entryPoints.push({ path: item.path, type: "Page", route });
       } else if (
         fileName === "route" &&
-        categories.get(item.path) === "API Routes"
+        classifications.get(item.path)?.role === "App Router HTTP handler"
       ) {
         const route = routeFromSegments(segments);
         entryPoints.push({ path: item.path, type: "API Route", route });
       } else if (
         fileName === "layout" &&
         segments.length === 0 &&
-        categories.get(item.path) === "Layouts"
+        classifications.get(item.path)?.role === "Root layout"
       ) {
         entryPoints.push({
           path: item.path,
@@ -101,8 +101,8 @@ export function detectEntryPoints(
       } else if (
         !fileName.startsWith("_") &&
         !["404", "500"].includes(fileName) &&
-        categories.get(item.path) ===
-          (segments[0] === "api" ? "API Routes" : "Pages")
+        classifications.get(item.path)?.role ===
+          (segments[0] === "api" ? "Pages Router API handler" : "Pages Router page")
       ) {
         if (fileName === "index") segments.pop();
         const route = routeFromSegments(segments);

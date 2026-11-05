@@ -1,8 +1,8 @@
-import { fetchRepository } from "@/lib/github/fetchRepository";
-import { fetchRepositoryFile } from "@/lib/github/fetchRepositoryFile";
-import { fetchRepositoryTree } from "@/lib/github/fetchRepositoryTree";
-import { detectTechStack } from "@/lib/analysis/detectTechStack";
-import { classifyRepositoryFiles } from "@/lib/analysis/classifyRepositoryFiles";
+import { fetchRepository } from "@/components/organisms/RepositoryInput/github/fetchRepository";
+import { fetchRepositoryFile } from "@/components/organisms/RepositoryInput/github/fetchRepositoryFile";
+import { fetchRepositoryTree } from "@/components/organisms/RepositoryInput/github/fetchRepositoryTree";
+import { detectTechStack } from "@/components/organisms/RepositoryDetail/analysis/detectTechStack";
+import { classifyRepositoryFiles } from "@/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles";
 import type { ModuleAnalysisResult } from "@/types/moduleRelationships";
 import type { LoadedRepository, PackageManifest, RepositoryAnalysisResult, TechStack } from "@/types/repository";
 
@@ -31,6 +31,7 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
   }
 
   let moduleRelationships: ModuleAnalysisResult | null = null;
+  let contextualGraph: LoadedRepository["contextualGraph"] = null;
   let entryPoints: LoadedRepository["entryPoints"] = [];
   let externalServices: LoadedRepository["externalServices"] = [];
   try {
@@ -42,6 +43,7 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
     if (response.ok) {
       const analysis = (await response.json()) as RepositoryAnalysisResult;
       fileClassification = analysis.fileClassification;
+      contextualGraph = analysis.contextualGraph;
       moduleRelationships = {
         imports: analysis.imports,
         exports: analysis.exports,
@@ -55,5 +57,5 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
     // Module analysis is supplemental; repository details remain available.
   }
 
-  return { repository, tree, techStack, fileClassification, moduleRelationships, entryPoints, externalServices };
+  return { repository, tree, techStack, fileClassification, moduleRelationships, contextualGraph, entryPoints, externalServices };
 }

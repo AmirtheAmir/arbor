@@ -5,9 +5,11 @@ import type {
   ModuleAnalysisResult,
   ModuleSourceFile,
   ModuleSourceKind,
+  RepositoryReferenceMode,
+  RepositoryReferenceResolver,
 } from "@/types/moduleRelationships";
 
-// Probe these source and JSON extensions when an import omits its extension.
+// Extensionless imports can resolve code, styles, data, or common assets.
 const RESOLVABLE_EXTENSIONS = [
   ".ts",
   ".tsx",
@@ -18,7 +20,16 @@ const RESOLVABLE_EXTENSIONS = [
   ".mjs",
   ".cjs",
   ".json",
+  ".css", ".scss", ".sass", ".less", ".svg", ".png", ".jpg", ".jpeg",
+  ".webp", ".avif", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".otf",
 ];
+
+const SOURCE_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
+
+export function relationshipKindForImport(path: string): "import" | "stylesheet-import" | "asset-reference" {
+  if (/\.(?:css|scss|sass|less)$/i.test(path)) return "stylesheet-import";
+  return SOURCE_EXTENSION.test(path) ? "import" : "asset-reference";
+}
 
 interface Resolution {
   sourceKind: ModuleSourceKind;
@@ -76,56 +87,82 @@ function matchAlias(alias: string, specifier: string): string | null {
  * Finds an import target among paths known to be in the Git tree.
  * POSIX paths match GitHub's slash-separated paths. Extension and index probes
  * cover common module imports; JavaScript suffixes also probe TypeScript source.
+ * Exact files win, while multiple extension candidates remain unresolved.
  */
-function resolveFilePath(
+function resolveFilePaths(
   candidate: string,
   repositoryPaths: Set<string>,
-): string | null {
+  mode: RepositoryReferenceMode,
+): string[] {
   const normalized = posix.normalize(candidate).replace(/^\.\//, "");
+  if (normalized.startsWith("../") || normalized.startsWith("/")) return [];
   const extension = posix.extname(normalized);
-  const paths = [normalized];
+  if (repositoryPaths.has(normalized)) return [normalized];
+  const paths: string[] = [];
 
-  if (!extension) {
+  if (mode === "stylesheet") {
+    const suffixes = extension ? [""] : [".css", ".scss", ".sass", ".less"];
+    for (const suffix of suffixes) {
+      paths.push(`${normalized}${suffix}`);
+      if (!extension || /\.(?:scss|sass)$/i.test(extension)) {
+        paths.push(posix.join(posix.dirname(normalized), `_${posix.basename(normalized)}${suffix}`));
+      }
+      if (!extension) paths.push(`${normalized}/index${suffix}`, `${normalized}/_index${suffix}`);
+    }
+  } else if (mode === "module" && !extension) {
     paths.push(
       ...RESOLVABLE_EXTENSIONS.map((suffix) => `${normalized}${suffix}`),
     );
     paths.push(
       ...RESOLVABLE_EXTENSIONS.map((suffix) => `${normalized}/index${suffix}`),
     );
-  } else if ([".js", ".jsx", ".mjs", ".cjs"].includes(extension)) {
+  } else if (mode === "module" && [".js", ".jsx", ".mjs", ".cjs"].includes(extension)) {
     const stem = normalized.slice(0, -extension.length);
     paths.push(
       ...[".ts", ".tsx", ".mts", ".cts"].map((suffix) => `${stem}${suffix}`),
     );
   }
 
-  return paths.find((path) => repositoryPaths.has(path)) ?? null;
+  const matches = [...new Set(paths.filter((path) => repositoryPaths.has(path)))];
+  return matches;
 }
 
 /**
  * Builds a resolver once per analysis so alias settings and the path Set can
  * be reused for every import and re-export in the repository.
  */
-function createResolver(
+export function createRepositoryReferenceResolver(
   repositoryPaths: Set<string>,
   config?: ModuleAliasConfig,
-) {
+): RepositoryReferenceResolver {
   const { basePath, configDirectory, paths } = readAliases(config);
 
   // Relative imports are internal even if their target is missing from the tree.
-  return (filePath: string, specifier: string): Resolution => {
+  return (filePath: string, reference: string, mode = "module"): Resolution => {
+    if (!reference || reference.startsWith("#") || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(reference)) {
+      return { sourceKind: "external", resolvedPath: null };
+    }
+    let specifier = reference.split(/[?#]/, 1)[0];
+    try { specifier = decodeURIComponent(specifier); } catch { return { sourceKind: "internal", resolvedPath: null }; }
+    if (!specifier || /[{}$\\\x00]/.test(specifier)) return { sourceKind: "internal", resolvedPath: null };
+    const tildeImport = mode === "stylesheet" && specifier.startsWith("~");
+    if (tildeImport) specifier = specifier.slice(1);
     if (specifier.startsWith("./") || specifier.startsWith("../")) {
+      const matches = resolveFilePaths(posix.join(posix.dirname(filePath), specifier), repositoryPaths, mode);
       return {
         sourceKind: "internal",
-        resolvedPath: resolveFilePath(
-          posix.join(posix.dirname(filePath), specifier),
-          repositoryPaths,
-        ),
+        resolvedPath: matches.length === 1 ? matches[0] : null,
       };
     }
 
     const candidates: string[] = [];
     let internalAlias = false;
+
+    if (specifier.startsWith("/")) {
+      const root = /^(?:apps|packages)\/[^/]+\//.exec(filePath)?.[0] ?? "";
+      candidates.push(`${root}public/${specifier.slice(1)}`, `${root}${specifier.slice(1)}`);
+      internalAlias = true;
+    }
 
     // Expand configured paths before trying the app's common @/ convention.
     for (const [alias, targets] of Object.entries(paths)) {
@@ -149,16 +186,19 @@ function createResolver(
       );
     }
 
-    if (basePath) candidates.push(posix.join(basePath, specifier));
+    if (tildeImport && !internalAlias) return { sourceKind: "external", resolvedPath: null };
 
-    // A bare package remains external unless a candidate maps to a repo file.
-    for (const candidate of candidates) {
-      const resolvedPath = resolveFilePath(candidate, repositoryPaths);
-      if (resolvedPath) return { sourceKind: "internal", resolvedPath };
+    if (!specifier.startsWith("/") && basePath) candidates.push(posix.join(basePath, specifier));
+    if (mode !== "module" && !specifier.startsWith("/") && !internalAlias && !tildeImport) {
+      candidates.push(posix.join(posix.dirname(filePath), specifier));
     }
 
+    // Multiple matching aliases/extension probes are not a confirmed target.
+    const matches = [...new Set(candidates.flatMap((candidate) => resolveFilePaths(candidate, repositoryPaths, mode)))];
+    if (matches.length === 1) return { sourceKind: "internal", resolvedPath: matches[0] };
+
     return {
-      sourceKind: internalAlias ? "internal" : "external",
+      sourceKind: internalAlias || mode !== "module" ? "internal" : "external",
       resolvedPath: null,
     };
   };
@@ -178,9 +218,11 @@ export function analyzeModuleRelationships(
   project = new Project({
     useInMemoryFileSystem: true,
     skipLoadingLibFiles: true,
+    compilerOptions: { allowJs: true },
   }),
 ): ModuleAnalysisResult {
-  const resolve = createResolver(new Set(repositoryFilePaths), config);
+  const repositoryPaths = new Set(repositoryFilePaths);
+  const resolve = createRepositoryReferenceResolver(repositoryPaths, config);
   const result: ModuleAnalysisResult = {
     imports: [],
     exports: [],
@@ -188,6 +230,7 @@ export function analyzeModuleRelationships(
   };
 
   for (const file of sourceFiles) {
+    if (!SOURCE_EXTENSION.test(file.path)) continue;
     const sourceFile = project.createSourceFile(
       `/repository/${file.path}`,
       file.content,
@@ -212,11 +255,11 @@ export function analyzeModuleRelationships(
         })),
       });
 
-      if (resolution.resolvedPath) {
+      if (resolution.resolvedPath && repositoryPaths.has(file.path)) {
         result.relationships.push({
           from: file.path,
           to: resolution.resolvedPath,
-          kind: "import",
+          kind: relationshipKindForImport(resolution.resolvedPath),
           moduleSpecifier,
         });
       }
@@ -278,7 +321,7 @@ export function analyzeModuleRelationships(
         });
       }
 
-      if (resolution.resolvedPath) {
+      if (resolution.resolvedPath && repositoryPaths.has(file.path)) {
         result.relationships.push({
           from: file.path,
           to: resolution.resolvedPath,
@@ -333,5 +376,12 @@ export function analyzeModuleRelationships(
     }
   }
 
+  const seen = new Set<string>();
+  result.relationships = result.relationships.filter((relationship) => {
+    const key = JSON.stringify([relationship.from, relationship.to, relationship.kind, relationship.moduleSpecifier]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   return result;
 }

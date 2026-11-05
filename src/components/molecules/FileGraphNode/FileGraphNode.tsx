@@ -1,7 +1,7 @@
 "use client";
 
 import { Handle, Position, type Node, type NodeProps, type NodeTypes } from "@xyflow/react";
-import type { GraphNodeType } from "@/lib/visualization/buildGraph";
+import type { GraphNodeType } from "@/components/organisms/RepositoryGraph/visualization/buildGraph";
 import type { FileCategory } from "@/types/repository";
 
 export type FileFlowNode = Node<

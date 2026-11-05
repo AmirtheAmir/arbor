@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { LoadingBar } from "@/components/molecules/LoadingBar";
-import { RepositoryInputField } from "@/components/molecules/RepositoryInputField";
-import { RepositoryGraph } from "@/components/organisms/RepositoryGraph";
-import { RepositoryOverview } from "@/components/organisms/RepositoryOverview";
+import { LoadingBar } from "@/components/molecules/LoadingBar/LoadingBar";
+import { RepositoryInputField } from "@/components/molecules/RepositoryInputField/RepositoryInputField";
+import { RepositoryGraph } from "@/components/organisms/RepositoryGraph/RepositoryGraph";
+import { RepositoryOverview } from "@/components/organisms/RepositoryOverview/RepositoryOverview";
 import type { VisualizeButtonState } from "@/components/atoms/VisualizeButton";
-import { parseGitHubRepositoryUrl } from "@/lib/github/fetchRepository";
-import { loadRepository } from "@/lib/github/loadRepository";
+import { parseGitHubRepositoryUrl } from "@/components/organisms/RepositoryInput/github/fetchRepository";
+import { loadRepository } from "@/components/organisms/RepositoryInput/github/loadRepository";
 import type { RepositoryInputState } from "@/types/repository";
 import styles from "./RepositoryInput.module.css";
 

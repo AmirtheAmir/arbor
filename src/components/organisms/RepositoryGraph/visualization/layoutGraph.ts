@@ -1,5 +1,5 @@
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
-import type { GraphNode, RepositoryGraph } from "@/lib/visualization/buildGraph";
+import type { GraphNode, RepositoryGraph } from "@/components/organisms/RepositoryGraph/visualization/buildGraph";
 
 export interface PositionedGraph extends RepositoryGraph {
   nodes: (GraphNode & { position: { x: number; y: number } })[];

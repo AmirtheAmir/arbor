@@ -1,4 +1,5 @@
 import type { ModuleAnalysisResult } from "@/types/moduleRelationships";
+import type { ContextualGraph } from "@/components/organisms/RepositoryGraph/visualization/buildContextualGraph";
 
 export interface GitHubRepositoryResponse {
   name: string;
@@ -26,9 +27,12 @@ export interface GitHubTreeResponse {
   truncated: boolean;
 }
 
+/** Canonical file identity within a repository; views can reference this path. */
+export type RepositoryRelativePath = string;
+
 export interface RepositoryTreeItem {
   name: string;
-  path: string;
+  path: RepositoryRelativePath;
   type: "file" | "directory";
   sha: string;
   isSubmodule?: boolean;
@@ -40,43 +44,126 @@ export interface RepositoryTree {
 }
 
 export type FileCategory =
-  | "Components"
-  | "Pages"
-  | "Layouts"
-  | "API Routes"
-  | "Hooks"
-  | "Utilities"
-  | "Services"
+  | "UI"
+  | "Routing"
+  | "Application Logic"
+  | "Business Logic"
+  | "Data"
+  | "API & Integration"
+  | "Background Processing"
   | "Configuration"
-  | "Tests"
-  | "Render Boundaries"
-  | "Metadata"
-  | "Middleware"
-  | "Server Actions"
-  | "State"
-  | "Types"
-  | "Styling"
+  | "Testing"
   | "Assets"
   | "Content"
-  | "Database"
-  | "Infrastructure"
-  | "Generated"
   | "Other";
 
+export interface FileRolesByCategory {
+  UI:
+    | "UI component"
+    | "Navigation component"
+    | "UI layout"
+    | "Global stylesheet"
+    | "Scoped stylesheet"
+    | "Stylesheet";
+  Routing:
+    | "App Router page"
+    | "Pages Router page"
+    | "Root layout"
+    | "Nested layout"
+    | "Template"
+    | "Pages Router app shell"
+    | "Pages Router document shell"
+    | "Loading boundary"
+    | "Error boundary"
+    | "Global error boundary"
+    | "Not-found boundary"
+    | "Parallel route fallback"
+    | "Sitemap metadata"
+    | "Robots metadata"
+    | "Manifest metadata"
+    | "Open Graph image metadata"
+    | "Twitter image metadata"
+    | "Icon metadata"
+    | "Apple-icon metadata"
+    | "Favicon metadata";
+  "Application Logic":
+    | "React hook"
+    | "React context"
+    | "React provider"
+    | "Store"
+    | "Reducer"
+    | "State management"
+    | "Utility module"
+    | "Server action module";
+  "Business Logic": "Domain rule" | "Use case";
+  Data:
+    | "Ambient type declaration"
+    | "Type contract"
+    | "SQL migration"
+    | "SQL schema or query"
+    | "ORM schema"
+    | "ORM configuration"
+    | "Database migration"
+    | "Database schema"
+    | "Database client"
+    | "Database access"
+    | "Validation schema"
+    | "JSON schema"
+    | "JSON data"
+    | "Structured data"
+    | "Persistence adapter"
+    | "Localization catalog"
+    | "Generated types";
+  "API & Integration":
+    | "App Router HTTP handler"
+    | "Pages Router API handler"
+    | "Request proxy"
+    | "Legacy middleware"
+    | "Service or client"
+    | "API handler"
+    | "Authentication service"
+    | "HTTP client"
+    | "Generated API client";
+  "Background Processing": "Worker" | "Scheduled job" | "Event consumer";
+  Configuration:
+    | "Project configuration"
+    | "Container configuration"
+    | "CI workflow"
+    | "Deployment configuration";
+  Testing: "Snapshot" | "Fixture" | "Mock" | "Benchmark" | "End-to-end test" | "Automated test";
+  Assets: "SVG asset" | "Image asset" | "Font asset" | "Audio asset" | "Video asset";
+  Content: "Markdown document" | "MDX content";
+  Other: "Vendored file" | "Build output" | "Generated file" | "Unclassified file";
+}
+
+export type FileRole = FileRolesByCategory[FileCategory];
+
+export type FileClassificationAttributes = {
+  [Category in FileCategory]: {
+    category: Category;
+    role: FileRolesByCategory[Category];
+  };
+}[FileCategory];
+
 export interface FileSourceEvidence {
+  /** True only when the existing AST was inspected without syntax errors. */
+  analyzed?: boolean;
+  semanticRoles?: FileClassificationAttributes[];
   hasUseServerDirective?: boolean;
   declarationsOnly?: boolean;
   createsContext?: boolean;
   providesContext?: boolean;
 }
 
-export interface ClassifiedRepositoryFile extends RepositoryTreeItem {
-  category: FileCategory;
-  role: string;
+export type ClassifiedRepositoryFile = RepositoryTreeItem & FileClassificationAttributes & {
+  format: string;
+  /** Additional source-backed responsibilities; primary counts stay exclusive. */
+  secondaryRoles?: FileClassificationAttributes[];
   routeConventions?: string[];
-}
+};
 
 export interface RepositoryFileClassification {
+  /** One classification per path; future contextual groups can reference paths. */
   files: ClassifiedRepositoryFile[];
   counts: Record<FileCategory, number>;
 }
@@ -97,6 +184,7 @@ export interface ExternalService {
 }
 
 export interface RepositoryAnalysisResult extends ModuleAnalysisResult {
+  contextualGraph: ContextualGraph;
   fileClassification: RepositoryFileClassification;
   entryPoints: RepositoryEntryPoint[];
   externalServices: ExternalService[];
@@ -128,6 +216,7 @@ export interface LoadedRepository {
   techStack: TechStack;
   fileClassification: RepositoryFileClassification;
   moduleRelationships: ModuleAnalysisResult | null;
+  contextualGraph: ContextualGraph | null;
   entryPoints: RepositoryEntryPoint[];
   externalServices: ExternalService[];
 }

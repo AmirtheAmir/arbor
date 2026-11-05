@@ -1,4 +1,4 @@
-import { RepositoryInput } from "@/components/organisms/RepositoryInput";
+import { RepositoryInput } from "@/components/organisms/RepositoryInput/RepositoryInput";
 
 export default function Home() {
   return (

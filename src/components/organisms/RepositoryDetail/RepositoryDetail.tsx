@@ -1,7 +1,7 @@
 import { OverviewTitle } from "@/components/atoms/OverviewTitle";
-import { OverviewEntryPoints } from "@/components/molecules/OverviewEntryPoints";
-import { OverviewExternalServices } from "@/components/molecules/OverviewExternalServices";
-import { OverviewTechStack } from "@/components/molecules/OverviewTechStack";
+import { OverviewEntryPoints } from "@/components/molecules/OverviewEntryPoints/OverviewEntryPoints";
+import { OverviewExternalServices } from "@/components/molecules/OverviewExternalServices/OverviewExternalServices";
+import { OverviewTechStack } from "@/components/molecules/OverviewTechStack/OverviewTechStack";
 import type { ExternalService, RepositoryEntryPoint, RepositoryTree, TechStack } from "@/types/repository";
 import styles from "./RepositoryDetail.module.css";
 

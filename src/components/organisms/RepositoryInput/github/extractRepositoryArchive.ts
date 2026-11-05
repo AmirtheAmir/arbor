@@ -22,7 +22,7 @@ export class RepositoryArchiveLimitError extends Error {}
 type EntryKind = "source" | "config" | "pax" | "long-name" | null;
 
 /**
- * Incrementally reads a tar stream and retains only requested source files
+ * Incrementally reads a tar stream and retains only requested analysis text files
  * and root tsconfig/jsconfig text. Chunk boundaries can split headers or files,
  * so fields below track the current entry until enough bytes have arrived.
  */

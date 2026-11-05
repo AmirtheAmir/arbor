@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ReactFlow, useEdgesState, useNodesState, type Edge } from "@xyflow/react";
-import { fileGraphNodeTypes, type FileFlowNode } from "@/components/molecules/FileGraphNode";
-import { buildGraph } from "@/lib/visualization/buildGraph";
-import { layoutGraph } from "@/lib/visualization/layoutGraph";
+import { fileGraphNodeTypes, type FileFlowNode } from "@/components/molecules/FileGraphNode/FileGraphNode";
+import { buildGraph } from "@/components/organisms/RepositoryGraph/visualization/buildGraph";
+import { layoutGraph } from "@/components/organisms/RepositoryGraph/visualization/layoutGraph";
 import type { ModuleAnalysisResult } from "@/types/moduleRelationships";
 import type { RepositoryFileClassification } from "@/types/repository";
 

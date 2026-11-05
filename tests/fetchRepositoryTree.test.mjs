@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchRepositoryTree } from "../src/lib/github/fetchRepositoryTree.ts";
+import { fetchRepositoryTree } from "../src/components/organisms/RepositoryInput/github/fetchRepositoryTree.ts";
 
 const repository = {
   owner: "example",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchRepositoryFile } from "../src/lib/github/fetchRepositoryFile.ts";
+import { fetchRepositoryFile } from "../src/components/organisms/RepositoryInput/github/fetchRepositoryFile.ts";
 
 const repository = { owner: "example", name: "project" };
 const file = { path: "package.json", type: "file", sha: "package-sha" };

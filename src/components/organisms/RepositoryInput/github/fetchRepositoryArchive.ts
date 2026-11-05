@@ -4,7 +4,7 @@ import { pipeline } from "node:stream/promises";
 import {
   RepositoryArchiveExtractor,
   RepositoryArchiveLimitError,
-} from "@/lib/github/extractRepositoryArchive";
+} from "@/components/organisms/RepositoryInput/github/extractRepositoryArchive";
 import type {
   ModuleAliasConfig,
   ModuleSourceFile,
@@ -26,7 +26,7 @@ const extractionLimits = {
 
 /**
  * Downloads the default branch as a gzip-compressed tar archive and extracts
- * only the source paths needed for module analysis plus a root alias config.
+ * only the text paths needed for code/resource analysis plus a root alias config.
  * Streaming avoids holding the full archive in memory. The timeout and limits
  * bound work even when GitHub omits Content-Length or compression is extreme.
  */

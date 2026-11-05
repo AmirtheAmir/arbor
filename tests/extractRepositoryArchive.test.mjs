@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   RepositoryArchiveExtractor,
   RepositoryArchiveLimitError,
-} from "../src/lib/github/extractRepositoryArchive.ts";
+} from "../src/components/organisms/RepositoryInput/github/extractRepositoryArchive.ts";
 
 const limits = {
   maxUncompressedBytes: 1024 * 1024,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { layoutGraph } from "../src/lib/visualization/layoutGraph.ts";
+import { layoutGraph } from "../src/components/organisms/RepositoryGraph/visualization/layoutGraph.ts";
 
 const file = (id, label = `${id}.tsx`) => ({
   id,

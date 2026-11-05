@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Project } from "ts-morph";
-import { analyzeFileSourceEvidence } from "../src/lib/analysis/analyzeFileSourceEvidence.ts";
-import { classifyRepositoryFiles } from "../src/lib/analysis/classifyRepositoryFiles.ts";
-import { buildGraph } from "../src/lib/visualization/buildGraph.ts";
+import { analyzeFileSourceEvidence } from "../src/components/organisms/RepositoryGraph/analysis/analyzeFileSourceEvidence.ts";
+import { classifyRepositoryFiles } from "../src/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles.ts";
+import { buildGraph } from "../src/components/organisms/RepositoryGraph/visualization/buildGraph.ts";
 
 function classify(paths, evidence) {
   return classifyRepositoryFiles({
@@ -14,19 +14,19 @@ function classify(paths, evidence) {
 
 test("classifies framework conventions and preserves routing context", () => {
   const cases = [
-    ["src/app/page.tsx", "Pages", "App Router page"],
-    ["src/app/(shop)/@modal/(.)product/page.tsx", "Pages", "App Router page"],
-    ["src/app/loading.tsx", "Render Boundaries", "Loading boundary"],
-    ["src/app/error.tsx", "Render Boundaries", "Error boundary"],
-    ["src/app/not-found.tsx", "Render Boundaries", "Not-found boundary"],
-    ["src/app/template.tsx", "Layouts", "Template"],
-    ["src/app/@modal/default.tsx", "Render Boundaries", "Parallel route fallback"],
-    ["src/app/sitemap.ts", "Metadata", "Sitemap metadata"],
-    ["src/app/robots.ts", "Metadata", "Robots metadata"],
-    ["src/app/manifest.ts", "Metadata", "Manifest metadata"],
-    ["src/app/opengraph-image.tsx", "Metadata", "Open Graph image metadata"],
-    ["src/proxy.ts", "Middleware", "Request proxy"],
-    ["middleware.ts", "Middleware", "Legacy middleware"],
+    ["src/app/page.tsx", "Routing", "App Router page"],
+    ["src/app/(shop)/@modal/(.)product/page.tsx", "Routing", "App Router page"],
+    ["src/app/loading.tsx", "Routing", "Loading boundary"],
+    ["src/app/error.tsx", "Routing", "Error boundary"],
+    ["src/app/not-found.tsx", "Routing", "Not-found boundary"],
+    ["src/app/template.tsx", "Routing", "Template"],
+    ["src/app/@modal/default.tsx", "Routing", "Parallel route fallback"],
+    ["src/app/sitemap.ts", "Routing", "Sitemap metadata"],
+    ["src/app/robots.ts", "Routing", "Robots metadata"],
+    ["src/app/manifest.ts", "Routing", "Manifest metadata"],
+    ["src/app/opengraph-image.tsx", "Routing", "Open Graph image metadata"],
+    ["src/proxy.ts", "API & Integration", "Request proxy"],
+    ["middleware.ts", "API & Integration", "Legacy middleware"],
   ];
   const result = classify(cases.map(([path]) => path));
   for (const [path, category, role] of cases) {
@@ -38,20 +38,21 @@ test("classifies framework conventions and preserves routing context", () => {
   const graph = buildGraph(result, { imports: [], exports: [], relationships: [] });
   assert.deepEqual(graph.nodes[1].routeConventions, ["Parallel route", "Intercepting route", "Route group"]);
   assert.equal(graph.nodes[1].role, "App Router page");
+  assert.equal(result.files[0].format, ".tsx");
 });
 
 test("classifies non-code files, support files, state, types, and generated output", () => {
   const cases = [
-    ["src/state/CartContext.tsx", "State", "React context"],
-    ["src/providers/AuthProvider.tsx", "State", "React provider"],
-    ["src/stores/cartStore.ts", "State", "Store"],
-    ["src/reducers/cartReducer.ts", "State", "Reducer"],
-    ["src/types/product.ts", "Types", "Type contract"],
-    ["src/global.d.ts", "Types", "Ambient type declaration"],
-    ["src/app/globals.css", "Styling", "Global stylesheet"],
-    ["src/components/Card.module.scss", "Styling", "Scoped stylesheet"],
-    ["src/styles/theme.sass", "Styling", "Stylesheet"],
-    ["src/styles/theme.less", "Styling", "Stylesheet"],
+    ["src/state/CartContext.tsx", "Application Logic", "React context"],
+    ["src/providers/AuthProvider.tsx", "Application Logic", "React provider"],
+    ["src/stores/cartStore.ts", "Application Logic", "Store"],
+    ["src/reducers/cartReducer.ts", "Application Logic", "Reducer"],
+    ["src/types/product.ts", "Data", "Type contract"],
+    ["src/global.d.ts", "Data", "Ambient type declaration"],
+    ["src/app/globals.css", "UI", "Global stylesheet"],
+    ["src/components/Card.module.scss", "UI", "Scoped stylesheet"],
+    ["src/styles/theme.sass", "UI", "Stylesheet"],
+    ["src/styles/theme.less", "UI", "Stylesheet"],
     ["src/assets/icon.svg", "Assets", "SVG asset"],
     ["public/hero.png", "Assets", "Image asset"],
     ["public/hero.webp", "Assets", "Image asset"],
@@ -61,21 +62,21 @@ test("classifies non-code files, support files, state, types, and generated outp
     ["public/intro.mp4", "Assets", "Video asset"],
     ["README.md", "Content", "Markdown document"],
     ["content/guide.mdx", "Content", "MDX content"],
-    ["src/locales/en.json", "Content", "Localization catalog"],
-    ["db/migrations/001_init.sql", "Database", "SQL migration"],
-    ["prisma/schema.prisma", "Database", "ORM schema"],
-    ["drizzle.config.ts", "Database", "ORM configuration"],
-    ["src/db/schema.ts", "Database", "Database schema"],
-    ["Dockerfile", "Infrastructure", "Container configuration"],
-    [".github/workflows/ci.yml", "Infrastructure", "CI workflow"],
-    ["vercel.json", "Infrastructure", "Deployment configuration"],
-    ["tests/fixtures/product.ts", "Tests", "Fixture"],
-    ["tests/mocks/api.ts", "Tests", "Mock"],
-    ["tests/__snapshots__/cart.snap", "Tests", "Snapshot"],
-    ["benchmarks/cart.bench.ts", "Tests", "Benchmark"],
-    ["src/generated/apiClient.ts", "Generated", "Generated API client"],
-    ["src/generated/database.types.ts", "Generated", "Generated types"],
-    ["dist/index.js", "Generated", "Build output"],
+    ["src/locales/en.json", "Data", "Localization catalog"],
+    ["db/migrations/001_init.sql", "Data", "SQL migration"],
+    ["prisma/schema.prisma", "Data", "ORM schema"],
+    ["drizzle.config.ts", "Data", "ORM configuration"],
+    ["src/db/schema.ts", "Data", "Database schema"],
+    ["Dockerfile", "Configuration", "Container configuration"],
+    [".github/workflows/ci.yml", "Configuration", "CI workflow"],
+    ["vercel.json", "Configuration", "Deployment configuration"],
+    ["tests/fixtures/product.ts", "Testing", "Fixture"],
+    ["tests/mocks/api.ts", "Testing", "Mock"],
+    ["tests/__snapshots__/cart.snap", "Testing", "Snapshot"],
+    ["benchmarks/cart.bench.ts", "Testing", "Benchmark"],
+    ["src/generated/apiClient.ts", "API & Integration", "Generated API client"],
+    ["src/generated/database.types.ts", "Data", "Generated types"],
+    ["dist/index.js", "Other", "Build output"],
   ];
   const result = classify(cases.map(([path]) => path));
   for (const [path, category, role] of cases) {
@@ -83,6 +84,8 @@ test("classifies non-code files, support files, state, types, and generated outp
     assert.deepEqual([file.category, file.role], [category, role], path);
   }
   assert.equal(Object.values(result.counts).reduce((sum, count) => sum + count, 0), cases.length);
+  assert.equal(result.files.find((file) => file.path === "Dockerfile").format, "dockerfile");
+  assert.equal(result.files.find((file) => file.path === "src/assets/icon.svg").format, ".svg");
 });
 
 test("uses parsed source for server directives, type-only modules, and React context", () => {
@@ -98,10 +101,10 @@ test("uses parsed source for server directives, type-only modules, and React con
   const evidence = analyzeFileSourceEvidence(sources, project);
   const result = classify(sources.map((file) => file.path), evidence);
   assert.deepEqual(result.files.map(({ category, role }) => [category, role]), [
-    ["Server Actions", "Server action module"],
-    ["Server Actions", "Server action module"],
-    ["Types", "Type contract"],
-    ["State", "React context"],
+    ["Application Logic", "Server action module"],
+    ["Application Logic", "Server action module"],
+    ["Data", "Type contract"],
+    ["Application Logic", "React context"],
     ["Other", "Unclassified file"],
   ]);
 });

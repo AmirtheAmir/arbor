@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { detectTechStack } from "../src/lib/analysis/detectTechStack.ts";
+import { detectTechStack } from "../src/components/organisms/RepositoryDetail/analysis/detectTechStack.ts";
 
 test("detects supported technologies in both dependency groups", () => {
   assert.deepEqual(

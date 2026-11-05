@@ -1,5 +1,5 @@
-import { RepositoryDetail } from "@/components/organisms/RepositoryDetail";
-import { RepositoryInformation } from "@/components/organisms/RepositoryInformation";
+import { RepositoryDetail } from "@/components/organisms/RepositoryDetail/RepositoryDetail";
+import { RepositoryInformation } from "@/components/organisms/RepositoryInformation/RepositoryInformation";
 import type { LoadedRepository } from "@/types/repository";
 
 interface RepositoryOverviewProps {

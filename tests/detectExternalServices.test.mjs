@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Project } from "ts-morph";
-import { analyzeModuleRelationships } from "../src/lib/analysis/analyzeModuleRelationships.ts";
-import { detectExternalServices } from "../src/lib/analysis/detectExternalServices.ts";
+import { analyzeModuleRelationships } from "../src/components/organisms/RepositoryGraph/analysis/analyzeModuleRelationships.ts";
+import { detectExternalServices } from "../src/components/organisms/RepositoryDetail/analysis/detectExternalServices.ts";
 
 function detect(files) {
   const project = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true });

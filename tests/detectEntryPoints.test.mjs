@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classifyRepositoryFiles } from "../src/lib/analysis/classifyRepositoryFiles.ts";
-import { detectEntryPoints } from "../src/lib/analysis/detectEntryPoints.ts";
+import { classifyRepositoryFiles } from "../src/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles.ts";
+import { detectEntryPoints } from "../src/components/organisms/RepositoryDetail/analysis/detectEntryPoints.ts";
 
 function detect(paths, imports = []) {
   const tree = {

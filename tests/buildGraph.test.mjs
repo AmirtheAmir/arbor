@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildGraph } from "../src/lib/visualization/buildGraph.ts";
+import { buildGraph } from "../src/components/organisms/RepositoryGraph/visualization/buildGraph.ts";
 
 test("builds typed file nodes and directed import and re-export edges", () => {
   const classification = {
     files: [
-      { path: "src/app/page.tsx", name: "page.tsx", type: "file", sha: "a", category: "Pages" },
-      { path: "src/components/Card.tsx", name: "Card.tsx", type: "file", sha: "b", category: "Components" },
-      { path: "src/index.ts", name: "index.ts", type: "file", sha: "c", category: "Other" },
+      { path: "src/app/page.tsx", name: "page.tsx", type: "file", sha: "a", category: "Routing", role: "App Router page", format: ".tsx" },
+      { path: "src/components/Card.tsx", name: "Card.tsx", type: "file", sha: "b", category: "UI", role: "UI component", format: ".tsx" },
+      { path: "src/index.ts", name: "index.ts", type: "file", sha: "c", category: "Other", role: "Unclassified file", format: ".ts" },
     ],
     counts: {},
   };
@@ -22,9 +22,9 @@ test("builds typed file nodes and directed import and re-export edges", () => {
 
   assert.deepEqual(buildGraph(classification, modules), {
     nodes: [
-      { id: "file:src/app/page.tsx", path: "src/app/page.tsx", label: "page.tsx", type: "page", category: "Pages" },
-      { id: "file:src/components/Card.tsx", path: "src/components/Card.tsx", label: "Card.tsx", type: "component", category: "Components" },
-      { id: "file:src/index.ts", path: "src/index.ts", label: "index.ts", type: "file", category: "Other" },
+      { id: "file:src/app/page.tsx", path: "src/app/page.tsx", label: "page.tsx", type: "page", category: "Routing", role: "App Router page" },
+      { id: "file:src/components/Card.tsx", path: "src/components/Card.tsx", label: "Card.tsx", type: "component", category: "UI", role: "UI component" },
+      { id: "file:src/index.ts", path: "src/index.ts", label: "index.ts", type: "file", category: "Other", role: "Unclassified file" },
     ],
     edges: [
       { id: "relationship:0", source: "file:src/app/page.tsx", target: "file:src/components/Card.tsx", type: "import", moduleSpecifier: "@/components/Card" },
@@ -36,8 +36,8 @@ test("builds typed file nodes and directed import and re-export edges", () => {
 test("keeps repeated relationship IDs unique and skips links outside the file set", () => {
   const classification = {
     files: [
-      { path: "src/a.ts", name: "a.ts", type: "file", sha: "a", category: "Utilities" },
-      { path: "src/b.ts", name: "b.ts", type: "file", sha: "b", category: "Services" },
+      { path: "src/a.ts", name: "a.ts", type: "file", sha: "a", category: "Application Logic", role: "Utility module", format: ".ts" },
+      { path: "src/b.ts", name: "b.ts", type: "file", sha: "b", category: "API & Integration", role: "Service or client", format: ".ts" },
     ],
     counts: {},
   };

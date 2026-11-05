@@ -42,9 +42,18 @@ export type ModuleExport =
 export interface ModuleRelationship {
   from: string;
   to: string;
-  kind: "import" | "re-export";
+  kind: "import" | "re-export" | "stylesheet-import" | "asset-reference";
+  /** Original module specifier, URL, or resource attribute value. */
   moduleSpecifier: string;
 }
+
+export type RepositoryReferenceMode = "module" | "stylesheet" | "resource";
+
+export type RepositoryReferenceResolver = (
+  filePath: string,
+  reference: string,
+  mode?: RepositoryReferenceMode,
+) => { sourceKind: ModuleSourceKind; resolvedPath: string | null };
 
 export interface ModuleAnalysisResult {
   imports: ModuleImport[];

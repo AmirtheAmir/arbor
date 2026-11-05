@@ -1,11 +1,14 @@
 import { Project } from "ts-morph";
-import { analyzeModuleRelationships } from "@/lib/analysis/analyzeModuleRelationships";
-import { analyzeFileSourceEvidence } from "@/lib/analysis/analyzeFileSourceEvidence";
-import { classifyRepositoryFiles } from "@/lib/analysis/classifyRepositoryFiles";
-import { detectEntryPoints } from "@/lib/analysis/detectEntryPoints";
-import { detectExternalServices } from "@/lib/analysis/detectExternalServices";
-import { RepositoryArchiveLimitError } from "@/lib/github/extractRepositoryArchive";
-import { fetchRepositoryArchive } from "@/lib/github/fetchRepositoryArchive";
+import { analyzeModuleRelationships, createRepositoryReferenceResolver, relationshipKindForImport } from "@/components/organisms/RepositoryGraph/analysis/analyzeModuleRelationships";
+import { analyzeResourceRelationships, deduplicateRelationships, isRepositoryAnalysisTextFile } from "@/components/organisms/RepositoryGraph/analysis/analyzeResourceRelationships";
+import { analyzeFileSourceEvidence } from "@/components/organisms/RepositoryGraph/analysis/analyzeFileSourceEvidence";
+import { classifyRepositoryFiles } from "@/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles";
+import { detectEntryPoints } from "@/components/organisms/RepositoryDetail/analysis/detectEntryPoints";
+import { detectExternalServices } from "@/components/organisms/RepositoryDetail/analysis/detectExternalServices";
+import { RepositoryArchiveLimitError } from "@/components/organisms/RepositoryInput/github/extractRepositoryArchive";
+import { fetchRepositoryArchive } from "@/components/organisms/RepositoryInput/github/fetchRepositoryArchive";
+import { buildGraph } from "@/components/organisms/RepositoryGraph/visualization/buildGraph";
+import { buildContextualGraph } from "@/components/organisms/RepositoryGraph/visualization/buildContextualGraph";
 import type { ModuleAliasConfig, ModuleSourceFile } from "@/types/moduleRelationships";
 import type { RepositoryTree, RepositoryTreeItem } from "@/types/repository";
 
@@ -58,7 +61,7 @@ export async function POST(request: Request) {
   };
   const tree = body.tree as unknown as RepositoryTree;
   const sourcePaths = new Set(tree.items.filter(
-    (item) => item.type === "file" && SOURCE_EXTENSION.test(item.path),
+    (item) => item.type === "file" && isRepositoryAnalysisTextFile(item.path),
   ).map((item) => item.path));
   let sourceFiles: ModuleSourceFile[] = [];
   let config: ModuleAliasConfig | undefined;
@@ -69,18 +72,28 @@ export async function POST(request: Request) {
       ({ sourceFiles, config } = await fetchRepositoryArchive(repository, sourcePaths));
     }
 
-    const project = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true });
+    const project = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true,
+      compilerOptions: { allowJs: true },
+    });
+    const repositoryPaths = tree.items.filter((item) => item.type === "file").map((item) => item.path);
+    const moduleSources = sourceFiles.filter((file) => SOURCE_EXTENSION.test(file.path));
     const moduleRelationships = analyzeModuleRelationships(
-      sourceFiles,
-      tree.items.filter((item) => item.type === "file").map((item) => item.path),
+      moduleSources,
+      repositoryPaths,
       config,
       project,
     );
-    const sourceEvidence = analyzeFileSourceEvidence(sourceFiles, project);
+    const resourceRelationships = analyzeResourceRelationships(sourceFiles, repositoryPaths, project,
+      createRepositoryReferenceResolver(new Set(repositoryPaths), config), relationshipKindForImport);
+    moduleRelationships.relationships = deduplicateRelationships([
+      ...moduleRelationships.relationships, ...resourceRelationships,
+    ]);
+    const sourceEvidence = analyzeFileSourceEvidence(moduleSources, project);
     const fileClassification = classifyRepositoryFiles(tree, sourceEvidence);
     const entryPoints = detectEntryPoints(tree, fileClassification, moduleRelationships);
-    const externalServices = detectExternalServices(sourceFiles, moduleRelationships, project);
-    return Response.json({ ...moduleRelationships, fileClassification, entryPoints, externalServices });
+    const externalServices = detectExternalServices(moduleSources, moduleRelationships, project);
+    const contextualGraph = buildContextualGraph(buildGraph(fileClassification, moduleRelationships));
+    return Response.json({ ...moduleRelationships, fileClassification, entryPoints, externalServices, contextualGraph });
   } catch (error) {
     const status = error instanceof RepositoryArchiveLimitError
       ? 413
