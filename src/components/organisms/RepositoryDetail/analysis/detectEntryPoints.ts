@@ -65,19 +65,19 @@ export function detectEntryPoints(
       const fileName = segments.pop()!.replace(ROUTE_EXTENSION, "");
       // Next.js private folders are not part of the route tree.
       if (segments.some((segment) => segment.startsWith("_"))) continue;
-      if (fileName === "page" && classifications.get(item.path)?.role === "App Router page") {
+      if (fileName === "page" && classifications.get(item.path)?.category === "Routing") {
         const route = routeFromSegments(segments);
         entryPoints.push({ path: item.path, type: "Page", route });
       } else if (
         fileName === "route" &&
-        classifications.get(item.path)?.role === "App Router HTTP handler"
+        classifications.get(item.path)?.category === "API & Integration"
       ) {
         const route = routeFromSegments(segments);
         entryPoints.push({ path: item.path, type: "API Route", route });
       } else if (
         fileName === "layout" &&
         segments.length === 0 &&
-        classifications.get(item.path)?.role === "Root layout"
+        classifications.get(item.path)?.category === "Routing"
       ) {
         entryPoints.push({
           path: item.path,
@@ -101,8 +101,8 @@ export function detectEntryPoints(
       } else if (
         !fileName.startsWith("_") &&
         !["404", "500"].includes(fileName) &&
-        classifications.get(item.path)?.role ===
-          (segments[0] === "api" ? "Pages Router API handler" : "Pages Router page")
+        classifications.get(item.path)?.category ===
+          (segments[0] === "api" ? "API & Integration" : "Routing")
       ) {
         if (fileName === "index") segments.pop();
         const route = routeFromSegments(segments);

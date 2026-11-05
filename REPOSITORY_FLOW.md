@@ -36,7 +36,7 @@ Helpers live under the organism responsible for their result:
 | --- | --- |
 | `src/components/organisms/RepositoryInput/` | `github/`: repository details, tree, file and archive fetching, archive extraction, and the loading coordinator. |
 | `src/components/organisms/RepositoryDetail/` | `analysis/`: technology, entry-point, and external-service detection for the details section. |
-| `src/components/organisms/RepositoryGraph/` | `analysis/`: classification, source evidence, module relationships, and resource relationships. `visualization/`: file graph construction, contextual projection, and layout. |
+| `src/components/organisms/RepositoryGraph/` | `analysis/`: classification, source evidence, module relationships, and resource relationships. `visualization/`: file graph construction and layout. |
 
 Shared consumers import helpers directly from their owning folder. The loader uses graph classification and detail technology detection, and the API route uses helpers from all three organisms. Server-only archive and AST helpers remain separate TS modules imported directly by the API route. Shared data contracts remain in `src/types/`.
 
@@ -45,8 +45,8 @@ Shared consumers import helpers directly from their owning folder. The loader us
 1. `loadRepository.ts` loads repository details and the file tree, creates an initial file classification, and detects technologies from the root `package.json` when present.
 2. `/api/analyze-modules` downloads one public repository archive and retains selected code, stylesheet, and markup text in server memory.
 3. The server analyzes module and resource relationships, reuses the parsed code for source-based classification, and detects entry points and external services.
-4. The server builds a contextual graph from the classified file graph and returns it with the analysis. The loader replaces the initial classification with the server result.
-5. The overview and React Flow graph render the loaded result. The current graph UI uses `buildGraph.ts` and ELK; the contextual graph is available in the loaded data but is not rendered yet.
+4. The loader replaces the initial classification with the server result and stores the detected relationships, entry points, and services.
+5. The overview and React Flow graph render the loaded result. Every file node is shown together, with numbered category-only cards and labeled, directed connections.
 
 ```mermaid
 flowchart TD
@@ -73,9 +73,6 @@ flowchart TD
     Route --> Classification
     Route --> EntryPoints["components/organisms/RepositoryDetail/analysis/detectEntryPoints.ts"]
     Route --> Services["components/organisms/RepositoryDetail/analysis/detectExternalServices.ts"]
-    Route --> ServerGraph["components/organisms/RepositoryGraph/visualization/buildGraph.ts"]
-    ServerGraph --> Contextual["components/organisms/RepositoryGraph/visualization/buildContextualGraph.ts"]
-    Contextual --> Loaded["LoadedRepository.contextualGraph"]
     Controller --> Loading["molecules/LoadingBar/LoadingBar.tsx"]
     Loading --> Percentage["atoms/LoadingPercentage.tsx"]
     Loading --> Segments["atoms/LoadingBarSegment.tsx"]
@@ -84,6 +81,7 @@ flowchart TD
     Graph --> Builder["components/organisms/RepositoryGraph/visualization/buildGraph.ts"]
     Graph --> LayoutGraph["components/organisms/RepositoryGraph/visualization/layoutGraph.ts"]
     Graph --> FileNode["molecules/FileGraphNode/FileGraphNode.tsx"]
+    Graph --> EdgeView["molecules/RepositoryGraphEdge/RepositoryGraphEdge.tsx"]
     Overview --> Information["organisms/RepositoryInformation/RepositoryInformation.tsx"]
     Overview --> Detail["organisms/RepositoryDetail/RepositoryDetail.tsx"]
     Detail --> EntryView["molecules/OverviewEntryPoints/OverviewEntryPoints.tsx"]
@@ -112,8 +110,9 @@ flowchart TD
 | [`src/components/molecules/OverviewTechStack/OverviewTechStack.tsx`](src/components/molecules/OverviewTechStack/OverviewTechStack.tsx) | Groups detected technology names. | Tech stack names or `-`. |
 | [`src/components/molecules/OverviewEntryPoints/OverviewEntryPoints.tsx`](src/components/molecules/OverviewEntryPoints/OverviewEntryPoints.tsx) | Shows the server-detected entry points and expands a path to show its type and route. | Paths with `arrow_right` or `arrow_drop_down`, metadata when expanded, or `-`. |
 | [`src/components/molecules/OverviewExternalServices/OverviewExternalServices.tsx`](src/components/molecules/OverviewExternalServices/OverviewExternalServices.tsx) | Shows detected integration names and operations. | Names with evidence-backed operations, or `-`. |
-| [`src/components/molecules/FileGraphNode/FileGraphNode.tsx`](src/components/molecules/FileGraphNode/FileGraphNode.tsx) | Renders a graph file's name, category, role, and optional route conventions with incoming and outgoing handles; exports the custom node type registry. | File nodes in the graph preview. |
-| [`src/components/organisms/RepositoryGraph/RepositoryGraph.tsx`](src/components/organisms/RepositoryGraph/RepositoryGraph.tsx) | Builds the visual graph from loaded classification and module relationships, applies ELK positions, and renders React Flow. | A pannable, zoomable graph beside the overview, with draggable file nodes and relationship edges. |
+| [`src/components/molecules/FileGraphNode/FileGraphNode.tsx`](src/components/molecules/FileGraphNode/FileGraphNode.tsx) | Renders a file number, name, and category in a 230 by 46 px card with rigid incoming and outgoing handles. | File nodes in the graph preview. |
+| [`src/components/molecules/RepositoryGraphEdge/RepositoryGraphEdge.tsx`](src/components/molecules/RepositoryGraphEdge/RepositoryGraphEdge.tsx) | Renders a sharp orthogonal connection, its arrow, and relationship label. | Import, export, and resource connections with selected-state coloring. |
+| [`src/components/organisms/RepositoryGraph/RepositoryGraph.tsx`](src/components/organisms/RepositoryGraph/RepositoryGraph.tsx) | Builds the complete file graph, applies grid positions, and highlights selected files, their direct neighbors, and connecting edges. | A pannable, zoomable graph beside the overview, with draggable file nodes and relationship edges. |
 | [`src/components/organisms/RepositoryInput/RepositoryInput.module.css`](src/components/organisms/RepositoryInput/RepositoryInput.module.css) | Animates the overview as it appears. It skips the animation when reduced motion is preferred. | The smooth fade and small upward movement. |
 | [`src/components/organisms/RepositoryInput/github/fetchRepository.ts`](src/components/organisms/RepositoryInput/github/fetchRepository.ts) | Checks that the text is a GitHub repository URL, then requests data from the GitHub API and selects the fields the app needs. | Nothing directly; it supplies data for the overview. |
 | [`src/components/organisms/RepositoryInput/github/fetchRepositoryTree.ts`](src/components/organisms/RepositoryInput/github/fetchRepositoryTree.ts) | Requests the default branch's recursive Git tree and turns its entries into files and directories. It rejects truncated responses. | The tree supplies file and folder counts and entry points. |
@@ -121,18 +120,18 @@ flowchart TD
 | [`src/components/organisms/RepositoryInput/github/fetchRepositoryArchive.ts`](src/components/organisms/RepositoryInput/github/fetchRepositoryArchive.ts) | Downloads one public `.tar.gz` archive and streams it through bounded decompression in server memory. | Nothing directly. |
 | [`src/components/organisms/RepositoryInput/github/extractRepositoryArchive.ts`](src/components/organisms/RepositoryInput/github/extractRepositoryArchive.ts) | Reads tar entries in memory and retains selected code, stylesheet, and SVG/HTML text plus the root TS/JS config. | Nothing directly. |
 | [`src/components/organisms/RepositoryDetail/analysis/detectTechStack.ts`](src/components/organisms/RepositoryDetail/analysis/detectTechStack.ts) | Looks at `dependencies` and `devDependencies` in `package.json` for the initial eight technologies. | Supplies the Tech Stack names. |
-| [`src/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles.ts`](src/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles.ts) | Classifies each unique file path into one of twelve categories, with a primary role, format, optional secondary roles, and route conventions. Uses source evidence when available. | Supplies graph categories and roles. |
+| [`src/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles.ts`](src/components/organisms/RepositoryGraph/analysis/classifyRepositoryFiles.ts) | Classifies each unique file path into one of twelve categories using formats, conventions, and optional source evidence. | Supplies graph categories. |
 | [`src/components/organisms/RepositoryGraph/analysis/analyzeFileSourceEvidence.ts`](src/components/organisms/RepositoryGraph/analysis/analyzeFileSourceEvidence.ts) | Reuses parsed JS/TS syntax and bound symbols to identify responsibilities such as rendering, state, database access, and HTTP handling. | Refines file classification. |
 | [`src/components/organisms/RepositoryGraph/analysis/analyzeModuleRelationships.ts`](src/components/organisms/RepositoryGraph/analysis/analyzeModuleRelationships.ts) | Parses static imports, exports, and re-exports; provides shared resolution for code, stylesheets, data, and assets. | Supplies resolved graph relationships. |
 | [`src/components/organisms/RepositoryGraph/analysis/analyzeResourceRelationships.ts`](src/components/organisms/RepositoryGraph/analysis/analyzeResourceRelationships.ts) | Resolves literal dynamic imports, resource references, stylesheet dependencies, and SVG/HTML resources; deduplicates relationships. | Adds stylesheet and asset connections to the graph. |
-| [`src/components/organisms/RepositoryGraph/visualization/buildGraph.ts`](src/components/organisms/RepositoryGraph/visualization/buildGraph.ts) | Creates one stable node per classified file path, chooses node types by role, and creates edges for resolved relationships. | Supplies the file graph. |
-| [`src/components/organisms/RepositoryGraph/visualization/buildContextualGraph.ts`](src/components/organisms/RepositoryGraph/visualization/buildContextualGraph.ts) | Projects the file graph into categories scoped to a file and direction, retaining canonical files and relationship provenance. | Available in analysis data; not connected to the current graph UI. |
-| [`src/components/organisms/RepositoryGraph/visualization/layoutGraph.ts`](src/components/organisms/RepositoryGraph/visualization/layoutGraph.ts) | Positions graph nodes with ELK's left-to-right layered layout and falls back to separated positions if layout fails. | Keeps file nodes from overlapping in the graph preview. |
+| [`src/components/organisms/RepositoryGraph/visualization/buildGraph.ts`](src/components/organisms/RepositoryGraph/visualization/buildGraph.ts) | Creates one stable category-only node per classified file path and directed edges for resolved relationships. | Supplies the file graph. |
+| [`src/components/organisms/RepositoryGraph/visualization/prepareGraphView.ts`](src/components/organisms/RepositoryGraph/visualization/prepareGraphView.ts) | Prepares shared connection labels, direct-neighbor selection, viewport fitting, and sharp edge paths. | Preserves complete graph visibility and readable selected connections. |
+| [`src/components/organisms/RepositoryGraph/visualization/layoutGraph.ts`](src/components/organisms/RepositoryGraph/visualization/layoutGraph.ts) | Uses ELK ordering and an exact grid with 128 px horizontal gaps, 48 px vertical gaps, and a 56 px origin; keeps every file visible. | Keeps file nodes from overlapping in the graph preview. |
 | [`src/components/organisms/RepositoryDetail/analysis/detectEntryPoints.ts`](src/components/organisms/RepositoryDetail/analysis/detectEntryPoints.ts) | Combines tree paths, file categories, and module imports to detect Next.js routes and React application starts. | Supplies paths, entry types, and route patterns. |
 | [`src/components/organisms/RepositoryDetail/analysis/detectExternalServices.ts`](src/components/organisms/RepositoryDetail/analysis/detectExternalServices.ts) | Reuses the parsed source files to identify SDK and HTTP client integrations and operations supported by source calls. | Supplies service names and operations. |
-| [`src/app/api/analyze-modules/route.ts`](src/app/api/analyze-modules/route.ts) | Validates requests, limits concurrency, extracts analysis text, runs shared-project analysis, builds the contextual graph, and releases source references. | Supplies refined classification, relationships, entry points, and services. |
-| [`src/components/organisms/RepositoryInput/github/loadRepository.ts`](src/components/organisms/RepositoryInput/github/loadRepository.ts) | Coordinates loading and merges successful server analysis into the initial result, including the contextual graph. | Supplies the overview and file graph. |
-| [`src/types/repository.ts`](src/types/repository.ts) | Describes repository data, category-specific roles, source evidence, classifications, analysis results, and loaded state. | Nothing directly; it helps TypeScript check the data. |
+| [`src/app/api/analyze-modules/route.ts`](src/app/api/analyze-modules/route.ts) | Validates requests, limits concurrency, extracts analysis text, runs shared-project analysis and releases source references. | Supplies refined classification, relationships, entry points, and services. |
+| [`src/components/organisms/RepositoryInput/github/loadRepository.ts`](src/components/organisms/RepositoryInput/github/loadRepository.ts) | Coordinates loading and merges successful server analysis into the initial result. | Supplies the overview and file graph. |
+| [`src/types/repository.ts`](src/types/repository.ts) | Describes repository data, categories, source evidence, classifications, analysis results, and loaded state. | Nothing directly; it helps TypeScript check the data. |
 | [`src/types/moduleRelationships.ts`](src/types/moduleRelationships.ts) | Describes imports, exports, the shared reference resolver, and import, re-export, stylesheet-import, and asset-reference relationships. | Nothing directly; it helps TypeScript check the data. |
 
 An **atom** is a small piece, such as one bar or one button. A **molecule** combines a few pieces. An **organism** brings them together and handles a larger part of the page.
@@ -148,17 +147,17 @@ The server runs this sequence:
 3. Create one in-memory ts-morph project. `analyzeModuleRelationships.ts` parses JS/TS and resolves static imports and re-exports against the complete repository path list.
 4. `analyzeResourceRelationships.ts` reuses that project and the shared resolver to find code, stylesheet, and resource connections. Merge and deduplicate these relationships.
 5. `analyzeFileSourceEvidence.ts` inspects the existing JS/TS syntax trees. `classifyRepositoryFiles.ts` uses that evidence to refine the initial classification.
-6. Detect entry points from framework roles and import evidence, and external services from the same parsed code.
-7. Run `buildGraph.ts`, then `buildContextualGraph.ts`, and return the combined analysis result.
+6. Detect entry points from framework paths, categories, and import evidence, and external services from the same parsed code.
+7. Return the combined analysis result.
 8. Release retained source and config strings and decrement the active-analysis count in `finally`.
 
-On a successful response, the loader replaces its initial classification and adds relationships, entry points, external services, and the contextual graph. If supplemental analysis fails, it returns the initial classification with `moduleRelationships: null`, `contextualGraph: null`, and empty entry-point and service lists. Repository loading can still succeed.
+On a successful response, the loader replaces its initial classification and adds relationships, entry points, and external services. If supplemental analysis fails, it returns the initial classification with `moduleRelationships: null` and empty entry-point and service lists. Repository loading can still succeed.
 
 ## File classification
 
-Each repository-relative path identifies one file. Classification removes duplicate paths and assigns exactly one primary category and role, plus a format. Additional source-backed responsibilities appear in `secondaryRoles`; they do not increase category counts. Next.js route conventions can also be attached to a file.
+Each repository-relative path identifies one file. Classification removes duplicate paths and assigns exactly one category plus a format. Source analysis selects a category directly; there are no primary or secondary roles. Next.js route conventions can still be retained in classification, while graph cards display the filename and category.
 
-| Category | Example roles |
+| Category | Examples |
 | --- | --- |
 | UI | UI component, navigation component, UI layout, scoped or global stylesheet |
 | Routing | App Router or Pages Router page, root or nested layout, render boundary, metadata |
@@ -173,7 +172,7 @@ Each repository-relative path identifies one file. Classification removes duplic
 | Content | Markdown document, MDX content |
 | Other | Vendored file, build output, generated file, unclassified file |
 
-Classification prioritizes generated and test boundaries, exact framework and format conventions, source behavior, specific filename/path hints, and then broad directory hints. Source analysis follows bound symbols and syntax to identify rendering, navigation, hooks, state, authentication, database operations, validation, HTTP handling, workers, and scheduling. Mixed responsibilities retain secondary roles. Files with syntax errors keep filename/path fallbacks available.
+Classification prioritizes generated and test boundaries, exact framework and format conventions, source behavior, specific filename/path hints, and then broad directory hints. Source analysis follows bound symbols and syntax to identify rendering, navigation, hooks, state, authentication, database operations, validation, HTTP handling, workers, and scheduling. Files with syntax errors keep filename/path fallbacks available.
 
 ## Module and resource relationships
 
@@ -183,21 +182,17 @@ The combined relationship list uses four kinds: `import`, `re-export`, `styleshe
 
 Alongside static imports and re-exports, supported evidence includes literal dynamic imports and `require` calls, `new URL(..., import.meta.url)`, local JSON `fetch` calls, JSX resource attributes, stylesheet imports and URLs, CSS Module composition, and SVG/HTML resource attributes. External URLs, fragment-only references, unresolved paths, and references without a confirmed local target do not create file edges. Repository code is inspected without execution, and binary asset contents are not retained.
 
-## File graph and contextual graph
+## File graph
 
-`buildGraph.ts` creates one node per file, with a stable `file:` ID followed by its repository-relative path. Nodes carry the file name, path, category, role, and optional route conventions. Node types are chosen from roles, with a generic file type for remaining roles. Resolved relationships become directed edges only when both file nodes exist.
+`buildGraph.ts` creates one node per file, with a stable `file:` ID followed by its repository-relative path. Node data contains its path, label, and category. Resolved relationships become directed edges only when both file nodes exist. Local named/default exports remain analysis records; cross-file re-exports create edges labeled `export`.
 
-`RepositoryGraph.tsx` currently builds this file graph from classification and relationships. `layoutGraph.ts` positions it with ELK's left-to-right layered layout, allowing room for labels, roles, and route conventions. A separated fallback layout keeps files visible if ELK fails. `FileGraphNode.tsx` renders file cards with incoming and outgoing handles. React Flow supports fitting, panning, zooming, and node dragging. Without module analysis, classified file nodes still render.
+`layoutGraph.ts` uses ELK to order dependencies left to right, then snaps positions to a fixed grid. Nodes are 230 by 46 px, columns have 128 px clear gaps, rows have 48 px clear gaps, and the first row and column start 56 px from the top and left. Disconnected files and cycles stay visible. Cyclic relationships retain their real direction even when a connection has to return to an earlier column.
 
-`buildContextualGraph.ts` produces a separate projection of the file graph:
+`FileGraphNode.tsx` shows a number beside a filename/category wrapper with no gap between those two text lines. The outer padding is 2 px, inner padding is 6 px horizontally and 2 px vertically, and the number-to-text gap is 8 px. Active cards use the giallo background and dark text. The card fills its React Flow wrapper, so `GRAPH_NODE_WIDTH` in `layoutGraph.ts` controls the visible width as well as layout and routing.
 
-- Files and relationships remain canonical; groups reference their IDs.
-- Each group belongs to a context file, direction, and category. It counts unique member files and partitions them by role.
-- Collapsed connections aggregate relationships by kind and retain original relationship IDs and references.
-- Expanded groups reveal member files and their original directed edges. Explicitly expanded files can reveal their own groups, subject to the depth option.
-- Options support selected roots, outgoing or incoming exploration, expanded groups/files, and maximum depth. Defaults use outgoing relationships and collapsed groups, choosing roots that also cover disconnected cycles and isolated files.
+`RepositoryGraphEdge.tsx` renders square-cornered orthogonal SVG lines, directional arrows, and `font-h8` labels. Imports and stylesheet imports are labeled `import`, re-exports are labeled `export`, and resource references are labeled `asset`. Connections spanning intermediate columns route through row gaps, with separate routing lanes using a 3 px center pitch for 1 px strokes and a 2 px clear gap. Each connection has its own attachment point; at high-degree nodes, only the final 4 px attachment stubs converge to fit the 46 px card. Routing updates after node dragging, and viewport fitting includes exterior detours. Connections with the same endpoints share a visual line with their distinct labels; analysis keeps the original relationships.
 
-The server includes this projection in its response, and the loader stores it as `LoadedRepository.contextualGraph`. The current `RepositoryGraph.tsx` does not consume it, so category-group expansion is not yet a UI interaction.
+`RepositoryGraph.tsx` renders the entire graph together. Selecting a file activates it, directly connected incoming/outgoing files, and their incident edges. Selected nodes and connections rise above inactive elements, including edge labels. Edges can also be selected directly. Selecting the canvas clears that state and restores default stacking. Selection never expands, collapses, or hides files. Larger graphs fit within the available canvas; small graphs preserve the top-left origin. Panning and zooming remain available.
 
 ## Archive bounds and failure behavior
 

@@ -14,74 +14,74 @@ function classify(paths, evidence) {
 
 test("classifies framework conventions and preserves routing context", () => {
   const cases = [
-    ["src/app/page.tsx", "Routing", "App Router page"],
-    ["src/app/(shop)/@modal/(.)product/page.tsx", "Routing", "App Router page"],
-    ["src/app/loading.tsx", "Routing", "Loading boundary"],
-    ["src/app/error.tsx", "Routing", "Error boundary"],
-    ["src/app/not-found.tsx", "Routing", "Not-found boundary"],
-    ["src/app/template.tsx", "Routing", "Template"],
-    ["src/app/@modal/default.tsx", "Routing", "Parallel route fallback"],
-    ["src/app/sitemap.ts", "Routing", "Sitemap metadata"],
-    ["src/app/robots.ts", "Routing", "Robots metadata"],
-    ["src/app/manifest.ts", "Routing", "Manifest metadata"],
-    ["src/app/opengraph-image.tsx", "Routing", "Open Graph image metadata"],
-    ["src/proxy.ts", "API & Integration", "Request proxy"],
-    ["middleware.ts", "API & Integration", "Legacy middleware"],
+    ["src/app/page.tsx", "Routing"],
+    ["src/app/(shop)/@modal/(.)product/page.tsx", "Routing"],
+    ["src/app/loading.tsx", "Routing"],
+    ["src/app/error.tsx", "Routing"],
+    ["src/app/not-found.tsx", "Routing"],
+    ["src/app/template.tsx", "Routing"],
+    ["src/app/@modal/default.tsx", "Routing"],
+    ["src/app/sitemap.ts", "Routing"],
+    ["src/app/robots.ts", "Routing"],
+    ["src/app/manifest.ts", "Routing"],
+    ["src/app/opengraph-image.tsx", "Routing"],
+    ["src/proxy.ts", "API & Integration"],
+    ["middleware.ts", "API & Integration"],
   ];
   const result = classify(cases.map(([path]) => path));
-  for (const [path, category, role] of cases) {
+  for (const [path, category] of cases) {
     const file = result.files.find((item) => item.path === path);
-    assert.deepEqual([file.category, file.role], [category, role], path);
+    assert.equal(file.category, category, path);
   }
   assert.deepEqual(result.files[1].routeConventions, ["Parallel route", "Intercepting route", "Route group"]);
   assert.deepEqual(result.files.find((file) => file.path === "src/app/@modal/default.tsx").routeConventions, ["Parallel route"]);
   const graph = buildGraph(result, { imports: [], exports: [], relationships: [] });
-  assert.deepEqual(graph.nodes[1].routeConventions, ["Parallel route", "Intercepting route", "Route group"]);
-  assert.equal(graph.nodes[1].role, "App Router page");
+  assert.equal(graph.nodes[1].category, "Routing");
+  assert.ok(graph.nodes.every((node) => !("role" in node)));
   assert.equal(result.files[0].format, ".tsx");
 });
 
 test("classifies non-code files, support files, state, types, and generated output", () => {
   const cases = [
-    ["src/state/CartContext.tsx", "Application Logic", "React context"],
-    ["src/providers/AuthProvider.tsx", "Application Logic", "React provider"],
-    ["src/stores/cartStore.ts", "Application Logic", "Store"],
-    ["src/reducers/cartReducer.ts", "Application Logic", "Reducer"],
-    ["src/types/product.ts", "Data", "Type contract"],
-    ["src/global.d.ts", "Data", "Ambient type declaration"],
-    ["src/app/globals.css", "UI", "Global stylesheet"],
-    ["src/components/Card.module.scss", "UI", "Scoped stylesheet"],
-    ["src/styles/theme.sass", "UI", "Stylesheet"],
-    ["src/styles/theme.less", "UI", "Stylesheet"],
-    ["src/assets/icon.svg", "Assets", "SVG asset"],
-    ["public/hero.png", "Assets", "Image asset"],
-    ["public/hero.webp", "Assets", "Image asset"],
-    ["src/assets/font.woff2", "Assets", "Font asset"],
-    ["src/assets/font.ttf", "Assets", "Font asset"],
-    ["public/intro.mp3", "Assets", "Audio asset"],
-    ["public/intro.mp4", "Assets", "Video asset"],
-    ["README.md", "Content", "Markdown document"],
-    ["content/guide.mdx", "Content", "MDX content"],
-    ["src/locales/en.json", "Data", "Localization catalog"],
-    ["db/migrations/001_init.sql", "Data", "SQL migration"],
-    ["prisma/schema.prisma", "Data", "ORM schema"],
-    ["drizzle.config.ts", "Data", "ORM configuration"],
-    ["src/db/schema.ts", "Data", "Database schema"],
-    ["Dockerfile", "Configuration", "Container configuration"],
-    [".github/workflows/ci.yml", "Configuration", "CI workflow"],
-    ["vercel.json", "Configuration", "Deployment configuration"],
-    ["tests/fixtures/product.ts", "Testing", "Fixture"],
-    ["tests/mocks/api.ts", "Testing", "Mock"],
-    ["tests/__snapshots__/cart.snap", "Testing", "Snapshot"],
-    ["benchmarks/cart.bench.ts", "Testing", "Benchmark"],
-    ["src/generated/apiClient.ts", "API & Integration", "Generated API client"],
-    ["src/generated/database.types.ts", "Data", "Generated types"],
-    ["dist/index.js", "Other", "Build output"],
+    ["src/state/CartContext.tsx", "Application Logic"],
+    ["src/providers/AuthProvider.tsx", "Application Logic"],
+    ["src/stores/cartStore.ts", "Application Logic"],
+    ["src/reducers/cartReducer.ts", "Application Logic"],
+    ["src/types/product.ts", "Data"],
+    ["src/global.d.ts", "Data"],
+    ["src/app/globals.css", "UI"],
+    ["src/components/Card.module.scss", "UI"],
+    ["src/styles/theme.sass", "UI"],
+    ["src/styles/theme.less", "UI"],
+    ["src/assets/icon.svg", "Assets"],
+    ["public/hero.png", "Assets"],
+    ["public/hero.webp", "Assets"],
+    ["src/assets/font.woff2", "Assets"],
+    ["src/assets/font.ttf", "Assets"],
+    ["public/intro.mp3", "Assets"],
+    ["public/intro.mp4", "Assets"],
+    ["README.md", "Content"],
+    ["content/guide.mdx", "Content"],
+    ["src/locales/en.json", "Data"],
+    ["db/migrations/001_init.sql", "Data"],
+    ["prisma/schema.prisma", "Data"],
+    ["drizzle.config.ts", "Data"],
+    ["src/db/schema.ts", "Data"],
+    ["Dockerfile", "Configuration"],
+    [".github/workflows/ci.yml", "Configuration"],
+    ["vercel.json", "Configuration"],
+    ["tests/fixtures/product.ts", "Testing"],
+    ["tests/mocks/api.ts", "Testing"],
+    ["tests/__snapshots__/cart.snap", "Testing"],
+    ["benchmarks/cart.bench.ts", "Testing"],
+    ["src/generated/apiClient.ts", "API & Integration"],
+    ["src/generated/database.types.ts", "Data"],
+    ["dist/index.js", "Other"],
   ];
   const result = classify(cases.map(([path]) => path));
-  for (const [path, category, role] of cases) {
+  for (const [path, category] of cases) {
     const file = result.files.find((item) => item.path === path);
-    assert.deepEqual([file.category, file.role], [category, role], path);
+    assert.equal(file.category, category, path);
   }
   assert.equal(Object.values(result.counts).reduce((sum, count) => sum + count, 0), cases.length);
   assert.equal(result.files.find((file) => file.path === "Dockerfile").format, "dockerfile");
@@ -100,11 +100,11 @@ test("uses parsed source for server directives, type-only modules, and React con
   for (const file of sources) project.createSourceFile(`/repository/${file.path}`, file.content);
   const evidence = analyzeFileSourceEvidence(sources, project);
   const result = classify(sources.map((file) => file.path), evidence);
-  assert.deepEqual(result.files.map(({ category, role }) => [category, role]), [
-    ["Application Logic", "Server action module"],
-    ["Application Logic", "Server action module"],
-    ["Data", "Type contract"],
-    ["Application Logic", "React context"],
-    ["Other", "Unclassified file"],
+  assert.deepEqual(result.files.map(({ category }) => category), [
+    "Application Logic",
+    "Application Logic",
+    "Data",
+    "Application Logic",
+    "Other",
   ]);
 });

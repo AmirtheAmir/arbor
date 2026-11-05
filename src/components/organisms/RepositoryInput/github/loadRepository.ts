@@ -31,7 +31,6 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
   }
 
   let moduleRelationships: ModuleAnalysisResult | null = null;
-  let contextualGraph: LoadedRepository["contextualGraph"] = null;
   let entryPoints: LoadedRepository["entryPoints"] = [];
   let externalServices: LoadedRepository["externalServices"] = [];
   try {
@@ -43,7 +42,6 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
     if (response.ok) {
       const analysis = (await response.json()) as RepositoryAnalysisResult;
       fileClassification = analysis.fileClassification;
-      contextualGraph = analysis.contextualGraph;
       moduleRelationships = {
         imports: analysis.imports,
         exports: analysis.exports,
@@ -57,5 +55,5 @@ export async function loadRepository(owner: string, name: string): Promise<Loade
     // Module analysis is supplemental; repository details remain available.
   }
 
-  return { repository, tree, techStack, fileClassification, moduleRelationships, contextualGraph, entryPoints, externalServices };
+  return { repository, tree, techStack, fileClassification, moduleRelationships, entryPoints, externalServices };
 }

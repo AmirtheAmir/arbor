@@ -1,0 +1,65 @@
+.node {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  border: 1px solid var(--color-stroke-default);
+  padding: 2px;
+  border-radius: 0;
+  background: var(--color-background-base);
+}
+
+.main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  height: 100%;
+  padding: 2px 6px;
+}
+
+.number {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+
+.titles {
+  min-width: 0;
+}
+
+.label,
+.category {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.label {
+  color: var(--color-text-primary);
+}
+
+.category {
+  color: var(--color-text-tertiary);
+}
+
+.active {
+  border-color: var(--color-stroke-accent);
+}
+
+.active .main {
+  background: var(--color-background-interactive-hover);
+}
+
+.active .number,
+.active .label,
+.active .category {
+  color: var(--color-text-on-accent);
+}
+
+.node .handle {
+  width: 0;
+  min-width: 0;
+  height: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}

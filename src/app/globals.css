@@ -2,7 +2,7 @@
 @import "@xyflow/react/dist/style.css";
 
 @theme {
-  --color-giallo-600: #f2aa0d;
+  --color-giallo-300: #FD8F21;
   --color-sand-50: #e7e6e4;
   --color-sand-600: #615f56;
   --color-sand-900: #413f3a;
@@ -12,8 +12,8 @@
 
   --color-background-base: var(--color-sand-1300);
   --color-background-surface: var(--color-sand-1100);
-  --color-background-interactive-hover: var(--color-giallo-600);
-  --color-text-accent: var(--color-giallo-600);
+  --color-background-interactive-hover: var(--color-giallo-300);
+  --color-text-accent: var(--color-giallo-300);
   --color-text-on-accent: var(--color-sand-1300);
   --color-text-primary: var(--color-sand-50);
   --color-text-secondary: var(--color-sand-1000);
@@ -21,7 +21,7 @@
   --color-stroke-subtle: var(--color-sand-1100);
   --color-stroke-primary: var(--color-sand-50);
   --color-stroke-default: var(--color-sand-900);
-  --color-stroke-accent: var(--color-giallo-600);
+  --color-stroke-accent: var(--color-giallo-300);
 
   --color-background-primary: var(--color-background-base);
   --color-background-secondary: var(--color-background-surface);

@@ -7,8 +7,6 @@ import { detectEntryPoints } from "@/components/organisms/RepositoryDetail/analy
 import { detectExternalServices } from "@/components/organisms/RepositoryDetail/analysis/detectExternalServices";
 import { RepositoryArchiveLimitError } from "@/components/organisms/RepositoryInput/github/extractRepositoryArchive";
 import { fetchRepositoryArchive } from "@/components/organisms/RepositoryInput/github/fetchRepositoryArchive";
-import { buildGraph } from "@/components/organisms/RepositoryGraph/visualization/buildGraph";
-import { buildContextualGraph } from "@/components/organisms/RepositoryGraph/visualization/buildContextualGraph";
 import type { ModuleAliasConfig, ModuleSourceFile } from "@/types/moduleRelationships";
 import type { RepositoryTree, RepositoryTreeItem } from "@/types/repository";
 
@@ -92,8 +90,7 @@ export async function POST(request: Request) {
     const fileClassification = classifyRepositoryFiles(tree, sourceEvidence);
     const entryPoints = detectEntryPoints(tree, fileClassification, moduleRelationships);
     const externalServices = detectExternalServices(moduleSources, moduleRelationships, project);
-    const contextualGraph = buildContextualGraph(buildGraph(fileClassification, moduleRelationships));
-    return Response.json({ ...moduleRelationships, fileClassification, entryPoints, externalServices, contextualGraph });
+    return Response.json({ ...moduleRelationships, fileClassification, entryPoints, externalServices });
   } catch (error) {
     const status = error instanceof RepositoryArchiveLimitError
       ? 413

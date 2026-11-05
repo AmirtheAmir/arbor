@@ -1,0 +1,13 @@
+.label {
+  position: absolute;
+  padding: 0 4px;
+  background: var(--color-background-base);
+  color: var(--color-text-secondary);
+  white-space: pre;
+  text-align: center;
+  pointer-events: none;
+}
+
+.active {
+  color: var(--color-text-accent);
+}

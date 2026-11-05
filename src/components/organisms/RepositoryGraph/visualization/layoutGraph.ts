@@ -6,29 +6,22 @@ export interface PositionedGraph extends RepositoryGraph {
 }
 
 const elk = new ELK();
-const NODE_WIDTH = 240;
-const MIN_NODE_HEIGHT = 120;
-const NODE_SPACING = 48;
-
-// The file card wraps long names. Reserve enough height without changing its styling.
-function nodeHeight(node: GraphNode): number {
-  return Math.max(MIN_NODE_HEIGHT, 40 + Math.ceil(node.label.length / 12) * 20 +
-    (node.role ? 18 : 0) + (node.routeConventions?.length ?? 0) * 18);
-}
+export const GRAPH_NODE_WIDTH = 230;
+export const GRAPH_NODE_HEIGHT = 46;
+export const GRAPH_HORIZONTAL_GAP = 128;
+export const GRAPH_VERTICAL_GAP = 48;
+export const GRAPH_ORIGIN = 56;
 
 function fallbackLayout(graph: RepositoryGraph): PositionedGraph {
-  let y = 0;
   return {
     edges: graph.edges,
-    nodes: graph.nodes.map((node) => {
-      const positioned = { ...node, position: { x: 0, y } };
-      y += nodeHeight(node) + NODE_SPACING;
-      return positioned;
-    }),
+    nodes: graph.nodes.map((node, index) => ({ ...node,
+      position: { x: GRAPH_ORIGIN, y: GRAPH_ORIGIN + index * (GRAPH_NODE_HEIGHT + GRAPH_VERTICAL_GAP) },
+    })),
   };
 }
 
-/** Positions the existing graph with ELK; keeps all files visible if layout fails. */
+/** Uses ELK's dependency order on an exact grid, retaining every file and edge. */
 export async function layoutGraph(graph: RepositoryGraph): Promise<PositionedGraph> {
   if (graph.nodes.length === 0) return { nodes: [], edges: graph.edges };
 
@@ -37,14 +30,14 @@ export async function layoutGraph(graph: RepositoryGraph): Promise<PositionedGra
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": "RIGHT",
-      "elk.spacing.nodeNode": String(NODE_SPACING),
-      "elk.layered.spacing.nodeNodeBetweenLayers": "96",
-      "elk.spacing.componentComponent": "96",
+      "elk.separateConnectedComponents": "false",
+      "elk.spacing.nodeNode": String(GRAPH_VERTICAL_GAP),
+      "elk.layered.spacing.nodeNodeBetweenLayers": String(GRAPH_HORIZONTAL_GAP),
     },
     children: graph.nodes.map((node) => ({
       id: node.id,
-      width: NODE_WIDTH,
-      height: nodeHeight(node),
+      width: GRAPH_NODE_WIDTH,
+      height: GRAPH_NODE_HEIGHT,
     })),
     edges: graph.edges.map((edge) => ({
       id: edge.id,
@@ -55,14 +48,28 @@ export async function layoutGraph(graph: RepositoryGraph): Promise<PositionedGra
 
   try {
     const result = await elk.layout(elkGraph);
-    const positions = new Map(result.children?.map((node) => [node.id, { x: node.x, y: node.y }]));
-    const nodes = graph.nodes.map((node) => {
-      const position = positions.get(node.id);
-      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+    const placed = new Map(result.children?.map((node) => [node.id, node]));
+    const columns = new Map<number, ElkNode[]>();
+    for (const node of graph.nodes) {
+      const position = placed.get(node.id);
+      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y))
         throw new Error(`ELK did not position ${node.id}`);
-      }
-      return { ...node, position: { x: position.x!, y: position.y! } };
+      const column = columns.get(position.x!) ?? [];
+      column.push(position);
+      columns.set(position.x!, column);
+    }
+
+    // Align every column to the top-left instead of vertically centering parents.
+    // Only positions change; cyclic references keep their original direction.
+    const positions = new Map<string, { x: number; y: number }>();
+    [...columns].sort(([left], [right]) => left - right).forEach(([, column], columnIndex) => {
+      column.sort((left, right) => left.y! - right.y! || left.id.localeCompare(right.id));
+      column.forEach((node, rowIndex) => positions.set(node.id, {
+        x: GRAPH_ORIGIN + columnIndex * (GRAPH_NODE_WIDTH + GRAPH_HORIZONTAL_GAP),
+        y: GRAPH_ORIGIN + rowIndex * (GRAPH_NODE_HEIGHT + GRAPH_VERTICAL_GAP),
+      }));
     });
+    const nodes = graph.nodes.map((node) => ({ ...node, position: positions.get(node.id)! }));
     return { nodes, edges: graph.edges };
   } catch {
     return fallbackLayout(graph);

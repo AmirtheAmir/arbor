@@ -23,11 +23,13 @@ function analyze(sources, metadataPaths = []) {
   assert.ok(project.getSourceFiles().every((source, index) => source.compilerNode === asts[index]),
     "classification must reuse the same ASTs");
   assert.deepEqual(modules, originalModules, "classification must not change relationship results");
+  assert.ok(classification.files.every((file) => !("role" in file) && !("secondaryRoles" in file)));
+  assert.ok([...evidence.values()].every((item) => Object.keys(item).every((key) => ["analyzed", "category"].includes(key))));
   return { tree, project, modules, evidence, classification,
     files: new Map(classification.files.map((file) => [file.path, file])) };
 }
 
-test("source semantics override ambiguous directories and retain mixed responsibilities", () => {
+test("source semantics select a category despite ambiguous directories and mixed behavior", () => {
   const result = analyze([
     { path: "src/lib/menu.tsx", content: `
       import Link from 'next/link';
@@ -49,30 +51,28 @@ test("source semantics override ambiguous directories and retain mixed responsib
     { path: "src/models/cart.ts", content: "import { Product } from './product'; export interface Cart { product: Product }" },
   ]);
   const expected = [
-    ["src/lib/menu.tsx", "UI", "Navigation component"],
-    ["src/utils/security.ts", "API & Integration", "Authentication service"],
-    ["src/components/storage.ts", "Data", "Database client"],
-    ["src/config/settings.ts", "Data", "Validation schema"],
-    ["src/lib/tables.ts", "Data", "Database schema"],
-    ["src/hooks/useCart.ts", "Application Logic", "React hook"],
-    ["src/services/state.ts", "Application Logic", "Store"],
-    ["src/services/Panel.tsx", "UI", "UI component"],
-    ["src/components/Math.tsx", "Application Logic", "Utility module"],
-    ["src/domain/pricing.ts", "Business Logic", "Domain rule"],
-    ["src/lib/session.ts", "Data", "Persistence adapter"],
-    ["src/lib/Link.js", "UI", "Navigation component"],
-    ["src/lib/render.ts", "UI", "UI component"],
-    ["src/models/cart.ts", "Data", "Type contract"],
+    ["src/lib/menu.tsx", "UI"],
+    ["src/utils/security.ts", "API & Integration"],
+    ["src/components/storage.ts", "Data"],
+    ["src/config/settings.ts", "Data"],
+    ["src/lib/tables.ts", "Data"],
+    ["src/hooks/useCart.ts", "Application Logic"],
+    ["src/services/state.ts", "Application Logic"],
+    ["src/services/Panel.tsx", "UI"],
+    ["src/components/Math.tsx", "Application Logic"],
+    ["src/domain/pricing.ts", "Business Logic"],
+    ["src/lib/session.ts", "Data"],
+    ["src/lib/Link.js", "UI"],
+    ["src/lib/render.ts", "UI"],
+    ["src/models/cart.ts", "Data"],
   ];
-  for (const [path, category, role] of expected) {
+  for (const [path, category] of expected) {
     const file = result.files.get(path);
-    assert.deepEqual([file.category, file.role], [category, role], path);
+    assert.equal(file.category, category, path);
   }
-  assert.deepEqual(result.files.get("src/lib/menu.tsx").secondaryRoles, [{ category: "Application Logic", role: "State management" }]);
-  assert.deepEqual(result.files.get("src/services/Panel.tsx").secondaryRoles, [{ category: "API & Integration", role: "HTTP client" }]);
   const graph = buildGraph(result.classification, result.modules);
-  assert.equal(graph.nodes.find((node) => node.path === "src/lib/menu.tsx").type, "component");
-  assert.equal(graph.nodes.find((node) => node.path === "src/components/storage.ts").type, "service");
+  assert.equal(graph.nodes.find((node) => node.path === "src/lib/menu.tsx").category, "UI");
+  assert.equal(graph.nodes.find((node) => node.path === "src/components/storage.ts").category, "Data");
 });
 
 test("framework, test, config, and generated priorities survive source evidence", () => {
@@ -87,16 +87,10 @@ test("framework, test, config, and generated priorities survive source evidence"
     { path: "next.config.ts", content: "export function sum(a: number, b: number) { return a + b; }" },
   ]);
   const route = result.files.get("src/app/api/login/route.ts");
-  assert.equal(route.role, "App Router HTTP handler");
-  assert.deepEqual(route.secondaryRoles, [
-    { category: "API & Integration", role: "Authentication service" },
-    { category: "Data", role: "Database client" },
-  ]);
+  assert.equal(route.category, "API & Integration");
   assert.equal(result.files.get("tests/Login.test.tsx").category, "Testing");
-  assert.equal(result.files.get("tests/Login.test.tsx").secondaryRoles, undefined);
-  assert.equal(result.files.get("src/generated/client.ts").role, "Generated API client");
-  assert.equal(result.files.get("src/generated/client.ts").secondaryRoles, undefined);
-  assert.equal(result.files.get("next.config.ts").role, "Project configuration");
+  assert.equal(result.files.get("src/generated/client.ts").category, "API & Integration");
+  assert.equal(result.files.get("next.config.ts").category, "Configuration");
   assert.deepEqual(detectEntryPoints(result.tree, result.classification, result.modules), [
     { path: "src/app/api/login/route.ts", type: "API Route", route: "/api/login" },
   ]);
@@ -114,14 +108,13 @@ test("uses bound symbols and AST syntax rather than text coincidences", () => {
     { path: "src/lib/common.ts", content: "const { createStore: store } = require('redux'); export const state = store(() => 0);" },
     { path: "src/routes/users.ts", content: "import { Router as makeRouter } from 'express'; const router = makeRouter(); router.get('/', (req, res) => res.json([])); export default router;" },
   ]);
-  assert.equal(result.files.get("src/components/Fake.tsx").role, "Unclassified file");
+  assert.equal(result.files.get("src/components/Fake.tsx").category, "Other");
   for (const path of ["src/lib/shadow.ts", "src/lib/local.ts", "src/lib/unused.ts", "src/lib/late.ts"]) {
-    assert.equal(result.files.get(path).role, "Utility module", path);
-    assert.equal(result.files.get(path).secondaryRoles, undefined, path);
+    assert.equal(result.files.get(path).category, "Application Logic", path);
   }
-  assert.equal(result.files.get("src/components/types.ts").role, "Type contract");
-  assert.equal(result.files.get("src/lib/common.ts").role, "Store");
-  assert.equal(result.files.get("src/routes/users.ts").role, "API handler");
+  assert.equal(result.files.get("src/components/types.ts").category, "Data");
+  assert.equal(result.files.get("src/lib/common.ts").category, "Application Logic");
+  assert.equal(result.files.get("src/routes/users.ts").category, "API & Integration");
 });
 
 test("metadata formats and path identities work without source or extra ASTs", () => {
@@ -130,10 +123,9 @@ test("metadata formats and path identities work without source or extra ASTs", (
     "apps/web/src/app/page.tsx", "src/components/Card.tsx", "packages/ui/src/components/Card.tsx",
     "src/components/Card.vue", "src/components/Card.svelte", "data/settings.jsonc", "pnpm-workspace.yaml"];
   const result = analyze([], paths);
-  assert.deepEqual(paths.map((path) => result.files.get(path).role), [
-    "Scoped stylesheet", "SVG asset", "JSON data", "JSON schema", "Localization catalog", "Project configuration",
-    "Structured data", "Worker", "Use case", "App Router page", "UI component", "UI component",
-    "UI component", "UI component", "JSON data", "Project configuration",
+  assert.deepEqual(paths.map((path) => result.files.get(path).category), [
+    "UI", "Assets", "Data", "Data", "Data", "Configuration", "Data", "Background Processing",
+    "Business Logic", "Routing", "UI", "UI", "UI", "UI", "Data", "Configuration",
   ]);
   const graph = buildGraph(result.classification, result.modules);
   assert.equal(new Set(graph.nodes.map((node) => node.id)).size, paths.length);
@@ -155,16 +147,13 @@ test("supports default hooks, providers, class components, and syntax-error fall
     { path: "src/components/Broken.tsx", content: "export function Broken( { return <div/>;" },
     { path: "src/lib/empty.ts", content: ";" },
   ]);
-  assert.equal(result.files.get("src/state/context.tsx").role, "React context");
-  assert.deepEqual(result.files.get("src/state/context.tsx").secondaryRoles, [
-    { category: "Application Logic", role: "React provider" }, { category: "UI", role: "UI component" },
-  ]);
-  assert.equal(result.files.get("src/state/provider.tsx").role, "React provider");
-  assert.equal(result.files.get("src/lib/useFlag.ts").role, "React hook");
-  assert.equal(result.files.get("src/lib/Empty.tsx").role, "UI component");
-  assert.equal(result.files.get("src/lib/directive.ts").role, "Server action module");
-  assert.equal(result.files.get("src/lib/handler.ts").role, "API handler");
+  assert.equal(result.files.get("src/state/context.tsx").category, "Application Logic");
+  assert.equal(result.files.get("src/state/provider.tsx").category, "Application Logic");
+  assert.equal(result.files.get("src/lib/useFlag.ts").category, "Application Logic");
+  assert.equal(result.files.get("src/lib/Empty.tsx").category, "UI");
+  assert.equal(result.files.get("src/lib/directive.ts").category, "Application Logic");
+  assert.equal(result.files.get("src/lib/handler.ts").category, "API & Integration");
   assert.equal(result.evidence.get("src/components/Broken.tsx").analyzed, false);
-  assert.equal(result.files.get("src/components/Broken.tsx").role, "UI component");
-  assert.equal(result.files.get("src/lib/empty.ts").role, "Utility module");
+  assert.equal(result.files.get("src/components/Broken.tsx").category, "UI");
+  assert.equal(result.files.get("src/lib/empty.ts").category, "Application Logic");
 });

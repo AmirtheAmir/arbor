@@ -1,6 +1,6 @@
 import { Node, type Project, type SourceFile, SyntaxKind, ts } from "ts-morph";
 import type { ModuleSourceFile } from "@/types/moduleRelationships";
-import type { FileCategory, FileClassificationAttributes, FileRolesByCategory, FileSourceEvidence } from "@/types/repository";
+import type { FileCategory, FileSourceEvidence } from "@/types/repository";
 
 interface Binding {
   module: string;
@@ -106,10 +106,13 @@ export function analyzeFileSourceEvidence(
       continue;
     }
     const resolve = readBindings(source);
-    const semanticRoles: FileClassificationAttributes[] = [];
-    const add = <C extends FileCategory>(category: C, role: FileRolesByCategory[C]) => {
-      if (!semanticRoles.some((item) => item.category === category && item.role === role)) {
-        semanticRoles.push({ category, role } as FileClassificationAttributes);
+    let category: FileCategory | undefined;
+    let categoryPriority = Infinity;
+    // Specific source behavior takes precedence over broad state and utility clues.
+    const add = (candidate: FileCategory, priority = 75) => {
+      if (priority < categoryPriority) {
+        category = candidate;
+        categoryPriority = priority;
       }
     };
     const statements = source.getStatements();
@@ -160,15 +163,14 @@ export function analyzeFileSourceEvidence(
     let rendersUI = exported.some(renders) || exported.some((node) => Node.isClassDeclaration(node) &&
       fromPackage(node.getExtends() && resolve(node.getExtends()!.getExpression()), "react") &&
       ["Component", "PureComponent"].includes(resolve(node.getExtends()!.getExpression())?.member ?? ""));
-    let navigates = false;
     let createsContext = false;
     let providesContext = false;
     let callsHook = false;
     let responds = false;
 
-    if (hasUseServerDirective) add("Application Logic", "Server action module");
+    if (hasUseServerDirective) add("Application Logic", 0);
     if (declarationsOnly && statements.some((statement) => Node.isInterfaceDeclaration(statement) || Node.isTypeAliasDeclaration(statement))) {
-      add("Data", "Type contract");
+      add("Data", 7);
     }
 
     for (const invocation of invocations) {
@@ -178,46 +180,42 @@ export function analyzeFileSourceEvidence(
       const method = member.split(".").at(-1) ?? "";
       if (fromPackage(binding, "react")) {
         if (method === "createContext") createsContext = true;
-        if (["useState", "useReducer", "useSyncExternalStore"].includes(method)) add("Application Logic", "State management");
+        if (["useState", "useReducer", "useSyncExternalStore"].includes(method)) add("Application Logic", 65);
       }
       if (binding && /^use[A-Z0-9]/.test(method)) callsHook = true;
-      if (fromPackage(binding, "next/navigation", "next/router", "react-router", "react-router-dom") &&
-          ["push", "replace", "navigate", "useNavigate", "redirect"].includes(method)) navigates = true;
 
       if (fromPackage(binding, "zustand", "zustand/vanilla", "redux", "@reduxjs/toolkit", "jotai", "recoil") &&
-          ["default", "create", "createStore", "configureStore", "createSlice", "atom"].includes(method)) add("Application Logic", "Store");
-      if (fromPackage(binding, "@reduxjs/toolkit") && method === "createReducer") add("Application Logic", "Reducer");
+          ["default", "create", "createStore", "configureStore", "createSlice", "atom"].includes(method)) add("Application Logic", 22);
+      if (fromPackage(binding, "@reduxjs/toolkit") && method === "createReducer") add("Application Logic", 23);
 
       if (fromPackage(binding, "next-auth", "@auth/core", "firebase/auth", "firebase-admin/auth", "@clerk/nextjs", "@clerk/clerk-react", "better-auth", "lucia", "jsonwebtoken", "jose") ||
           fromPackage(binding, "@supabase/supabase-js", "@supabase/ssr") && member.split(".").includes("auth") ||
           binding && /(?:^|\/)auth(?:\.[^/]+)?$/.test(binding.module) && /^(?:auth|signIn|signOut|getSession|verifyToken)$/.test(method)) {
-        add("API & Integration", "Authentication service");
+        add("API & Integration", 40);
       }
 
       const database = fromPackage(binding, "@prisma/client", "@supabase/supabase-js", "@supabase/ssr", "pg", "mysql2", "mongodb", "mongoose", "drizzle-orm", "firebase/firestore", "firebase-admin/firestore");
       if (database && ["PrismaClient", "createClient", "createServerClient", "createBrowserClient", "Pool", "Client", "createPool", "createConnection", "MongoClient", "drizzle", "getFirestore", "connect"].includes(method)) {
-        add("Data", "Database client");
+        add("Data", 50);
       }
-      if (database && ["from", "select", "query", "findMany", "findUnique", "findFirst", "insert", "update", "delete", "collection", "getDoc", "getDocs"].includes(method)) add("Data", "Database access");
-      if (fromPackage(binding, "drizzle-orm", "mongoose", "sequelize") && ["pgTable", "mysqlTable", "sqliteTable", "Schema", "define"].includes(method)) add("Data", "Database schema");
-      if (fromPackage(binding, "zod", "yup", "joi", "valibot") && ["object", "string", "number", "boolean", "array", "enum", "union", "record", "tuple", "lazy"].includes(method)) add("Data", "Validation schema");
+      if (database && ["from", "select", "query", "findMany", "findUnique", "findFirst", "insert", "update", "delete", "collection", "getDoc", "getDocs"].includes(method)) add("Data", 53);
+      if (fromPackage(binding, "drizzle-orm", "mongoose", "sequelize") && ["pgTable", "mysqlTable", "sqliteTable", "Schema", "define"].includes(method)) add("Data", 51);
+      if (fromPackage(binding, "zod", "yup", "joi", "valibot") && ["object", "string", "number", "boolean", "array", "enum", "union", "record", "tuple", "lazy"].includes(method)) add("Data", 52);
 
-      if (isGlobal(expression, "fetch") || fromPackage(binding, "axios", "ky", "got", "node-fetch", "graphql-request")) add("API & Integration", "HTTP client");
+      if (isGlobal(expression, "fetch") || fromPackage(binding, "axios", "ky", "got", "node-fetch", "graphql-request")) add("API & Integration", 60);
       if (isGlobal(expression, "Response") || Node.isPropertyAccessExpression(expression) && isGlobal(expression.getExpression(), "Response") ||
           fromPackage(binding, "next/server") && member.startsWith("NextResponse")) responds = true;
-      if (fromPackage(binding, "express", "fastify", "hono", "h3") && ["get", "post", "put", "patch", "delete", "route", "use", "defineEventHandler", "eventHandler"].includes(method)) add("API & Integration", "API handler");
-      if (fromPackage(binding, "bullmq") && method === "Worker") add("Background Processing", "Worker");
-      if (fromPackage(binding, "node-cron", "node-schedule") && ["schedule", "scheduleJob"].includes(method)) add("Background Processing", "Scheduled job");
+      if (fromPackage(binding, "express", "fastify", "hono", "h3") && ["get", "post", "put", "patch", "delete", "route", "use", "defineEventHandler", "eventHandler"].includes(method)) add("API & Integration", 5);
+      if (fromPackage(binding, "bullmq") && method === "Worker") add("Background Processing", 6);
+      if (fromPackage(binding, "node-cron", "node-schedule") && ["schedule", "scheduleJob"].includes(method)) add("Background Processing", 6);
 
       if (Node.isPropertyAccessExpression(expression) && ["getItem", "setItem", "removeItem", "clear"].includes(expression.getName()) &&
-          (isGlobal(expression.getExpression(), "localStorage") || isGlobal(expression.getExpression(), "sessionStorage"))) add("Data", "Persistence adapter");
+          (isGlobal(expression.getExpression(), "localStorage") || isGlobal(expression.getExpression(), "sessionStorage"))) add("Data", 70);
     }
 
     for (const element of source.getDescendants().filter((node) => Node.isJsxOpeningElement(node) || Node.isJsxSelfClosingElement(node))) {
       const tag = element.getTagNameNode();
       const binding = resolve(tag);
-      if (tag.getText() === "nav" || fromPackage(binding, "next/link") ||
-          fromPackage(binding, "react-router", "react-router-dom") && ["Link", "NavLink", "Navigate"].includes(binding?.member ?? "")) navigates = true;
       if (Node.isPropertyAccessExpression(tag) && tag.getName() === "Provider") {
         const context = resolve(tag.getExpression());
         if (fromPackage(context, "react") && context?.member === "createContext" ||
@@ -229,15 +227,14 @@ export function analyzeFileSourceEvidence(
 
     rendersUI ||= callsHook && exportedFunctions.some((node) =>
       (Node.isFunctionDeclaration(node) || Node.isVariableDeclaration(node)) && /^[A-Z]/.test(node.getName() ?? ""));
-    if (createsContext) add("Application Logic", "React context");
-    if (providesContext) add("Application Logic", "React provider");
+    if (createsContext) add("Application Logic", 20);
+    if (providesContext) add("Application Logic", 21);
     if (rendersUI) {
-      add("UI", "UI component");
-      if (navigates) add("UI", "Navigation component");
+      add("UI", 30);
     }
-    if ([...exportedNames].some((name) => /^use[A-Z0-9]/.test(name)) && callsHook) add("Application Logic", "React hook");
-    if (exportedFunctions.some((node) => (Node.isFunctionDeclaration(node) || Node.isVariableDeclaration(node)) && /Reducer$/.test(node.getName() ?? "")) && source.getDescendantsOfKind(SyntaxKind.SwitchStatement).length > 0) add("Application Logic", "Reducer");
-    if (responds && [...exportedNames].some((name) => /^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|handler)$/.test(name))) add("API & Integration", "API handler");
+    if ([...exportedNames].some((name) => /^use[A-Z0-9]/.test(name)) && callsHook) add("Application Logic", 24);
+    if (exportedFunctions.some((node) => (Node.isFunctionDeclaration(node) || Node.isVariableDeclaration(node)) && /Reducer$/.test(node.getName() ?? "")) && source.getDescendantsOfKind(SyntaxKind.SwitchStatement).length > 0) add("Application Logic", 23);
+    if (responds && [...exportedNames].some((name) => /^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|handler)$/.test(name))) add("API & Integration", 5);
     for (const declaration of exportedFunctions) {
       const fn = Node.isFunctionDeclaration(declaration) ? declaration :
         Node.isVariableDeclaration(declaration) ? declaration.getInitializer() : undefined;
@@ -249,25 +246,20 @@ export function analyzeFileSourceEvidence(
             const expression = call.getExpression();
             return Node.isPropertyAccessExpression(expression) && ["json", "send", "end", "status"].includes(expression.getName()) &&
               expression.getExpression().getSymbol()?.compilerSymbol === response.getSymbol()?.compilerSymbol;
-          })) add("API & Integration", "API handler");
+          })) add("API & Integration", 5);
     }
 
     // Pure exported calculations are stronger evidence than an uppercase .tsx
-    // filename. Domain folders refine their role without pretending all lib code is business logic.
+    // filename. Domain folders refine the category without treating all lib code as business logic.
     const arithmetic = source.getDescendantsOfKind(SyntaxKind.BinaryExpression).some((node) =>
       [SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AsteriskAsteriskToken].includes(node.getOperatorToken().getKind()));
-    if (semanticRoles.length === 0 && exportedFunctions.length > 0 && arithmetic && calls.every((call) =>
+    if (!category && exportedFunctions.length > 0 && arithmetic && calls.every((call) =>
       /^Math\./.test(call.getExpression().getText()))) {
-      add(/(?:^|\/)(?:domain|business|rules|calculations)(?:\/|$)/i.test(file.path) ? "Business Logic" : "Application Logic",
-        /(?:^|\/)(?:domain|business|rules|calculations)(?:\/|$)/i.test(file.path) ? "Domain rule" : "Utility module");
+      add(/(?:^|\/)(?:domain|business|rules|calculations)(?:\/|$)/i.test(file.path) ? "Business Logic" : "Application Logic");
     }
     evidence.set(file.path, {
       analyzed: true,
-      semanticRoles,
-      declarationsOnly,
-      hasUseServerDirective,
-      createsContext,
-      providesContext,
+      ...(category ? { category } : {}),
     });
   }
 
