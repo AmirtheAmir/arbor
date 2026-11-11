@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { LoadingBarSegment } from "@/components/atoms/LoadingBarSegment";
 import { LoadingPercentage } from "@/components/atoms/LoadingPercentage";
+import { soundManager } from "@/lib/audio/soundManager";
 
 gsap.registerPlugin(useGSAP);
 
@@ -49,8 +50,11 @@ export function createLoadingBarAnimation({
   };
 
   const complete = () => {
-    if (disposed || completed || target !== 100 || displayed.value < 100 ||
-      queuedSegments !== SEGMENT_COUNT || (segmentTimeline.progress() < 1 && segmentTimeline.duration() > 0)) return;
+    if (disposed || completed || displayed.value < target ||
+      queuedSegments !== Math.floor(target / 100 * SEGMENT_COUNT) ||
+      (segmentTimeline.progress() < 1 && segmentTimeline.duration() > 0)) return;
+    soundManager.stop("loading");
+    if (target !== 100) return;
     completed = true;
     onComplete();
   };
@@ -65,6 +69,8 @@ export function createLoadingBarAnimation({
     if (nextTarget <= target) return;
     target = nextTarget;
     progressTween?.kill();
+    soundManager.stop("loading");
+    soundManager.play("loading");
 
     const nextCount = Math.floor(target / 100 * SEGMENT_COUNT);
     const remaining = dots.slice(queuedSegments, nextCount);
@@ -115,6 +121,7 @@ export function createLoadingBarAnimation({
     motionPreference.removeEventListener("change", handleMotionChange);
     progressTween?.kill();
     segmentTimeline.kill();
+    soundManager.stop("loading");
   };
 
   return { update, dispose };

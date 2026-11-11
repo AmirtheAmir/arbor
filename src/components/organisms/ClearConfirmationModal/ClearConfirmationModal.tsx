@@ -34,10 +34,10 @@ export function ClearConfirmationModal({ onConfirm, onCancel }: ClearConfirmatio
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     opening.current = gsap.timeline()
       .fromTo(backdrop.current, { opacity: 0, backdropFilter: "blur(0px)" }, {
-        opacity: 1, backdropFilter: "blur(8px)", duration: reducedMotion ? 0 : 0.2, ease: "power2.out",
+        opacity: 1, backdropFilter: "blur(8px)", duration: reducedMotion ? 0 : 0.8, ease: "power2.out",
       })
       .fromTo(panel.current, { opacity: 0, scale: 0.98 }, {
-        opacity: 1, scale: 1, duration: reducedMotion ? 0 : 0.2, ease: "power2.out",
+        opacity: 1, scale: 1, duration: reducedMotion ? 0 : 0.8, ease: "power2.out",
       }, reducedMotion ? 0 : 0.12);
 
     return () => {
@@ -77,10 +77,10 @@ export function ClearConfirmationModal({ onConfirm, onCancel }: ClearConfirmatio
         }
       }}
     >
-      <div ref={backdrop} aria-hidden="true" className="fixed inset-0 bg-background-base-active backdrop-blur-[8px]" />
+      <div ref={backdrop} aria-hidden="true" className="fixed inset-0 bg-background-base-active backdrop-blur-sm" />
       <div
         ref={panel}
-        className="relative flex h-32 w-96 max-w-[calc(100vw-48px)] flex-col items-center justify-center gap-3 border border-stroke-default bg-background-base-active px-6 py-4 backdrop-blur-[8px]"
+        className="relative flex h-32 w-96 max-w-[calc(100vw-48px)] flex-col items-center justify-center gap-3 border border-stroke-default bg-background-base-active px-6 py-4 backdrop-blur-sm"
       >
         <p id={titleId} className="m-0 font-h8 text-center text-text-primary">Do You Wish To Clear Your Visualization?</p>
         <ConfirmationActions

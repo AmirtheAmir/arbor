@@ -1,3 +1,5 @@
+import { soundManager } from "@/lib/audio/soundManager";
+
 export type VisualizeButtonState = "disabled" | "default" | "loading" | "clear";
 
 interface VisualizeButtonProps {
@@ -13,7 +15,8 @@ export function VisualizeButton({ state, onClear }: VisualizeButtonProps) {
   return (
     <button
       type={isClear ? "button" : "submit"}
-      onClick={isClear ? onClear : undefined}
+      onClick={isClear ? () => { soundManager.play("nodes"); onClear(); } : undefined}
+      onMouseEnter={() => { if (!isInactive) soundManager.play(isClear ? "nodes" : "button"); }}
       disabled={isInactive}
       aria-label={
         isClear

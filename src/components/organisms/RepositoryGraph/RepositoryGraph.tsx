@@ -36,6 +36,7 @@ import {
 } from "@/components/organisms/RepositoryGraph/visualization/prepareGraphView";
 import type { ModuleAnalysisResult } from "@/types/moduleRelationships";
 import type { RepositoryFileClassification } from "@/types/repository";
+import { soundManager } from "@/lib/audio/soundManager";
 
 interface RepositoryGraphProps {
   fileClassification: RepositoryFileClassification;
@@ -210,6 +211,7 @@ function RepositoryGraphContent({
   const { setCenter } = useReactFlow();
 
   function handleNodeClick(_: React.MouseEvent, node: FileFlowNode) {
+    soundManager.play("nodes", { cooldownMs: 0 });
     const width = node.measured?.width ?? GRAPH_NODE_WIDTH;
     const height = node.measured?.height ?? GRAPH_NODE_HEIGHT;
 
@@ -335,7 +337,7 @@ function RepositoryGraphContent({
         }}
         viewport={viewport}
         onViewportChange={setViewport}
-        nodesDraggable
+        nodesDraggable={false}
         nodesConnectable={false}
         panOnDrag
         zoomOnScroll

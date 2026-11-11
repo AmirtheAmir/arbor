@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+import { soundManager } from "@/lib/audio/soundManager";
 
 interface ConfirmationButtonProps {
   children: string;
@@ -18,6 +19,7 @@ export function ConfirmationButton({
       ref={ref}
       type="button"
       onClick={onClick}
+      onMouseEnter={() => { soundManager.play("button"); }}
       className={`group h-8 w-28.5 shrink-0 cursor-pointer border p-0.5 font-h8 uppercase transition-colors duration-300 hover:border-stroke-primary ${
         variant === "muted"
           ? "border-stroke-default text-text-tertiary"

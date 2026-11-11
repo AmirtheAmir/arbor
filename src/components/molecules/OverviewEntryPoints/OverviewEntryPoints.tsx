@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { OverviewTitle } from "@/components/atoms/OverviewTitle";
 import type { RepositoryEntryPoint } from "@/types/repository";
+import { soundManager } from "@/lib/audio/soundManager";
 
 gsap.registerPlugin(useGSAP);
 
@@ -49,7 +50,7 @@ function EntryPointItem({ entry, expanded, onToggle }: {
           type="button"
           aria-expanded={expanded}
           aria-controls={detailsId}
-          onClick={onToggle}
+          onClick={() => { soundManager.play("nodes"); onToggle(); }}
           className="flex w-full min-w-0 items-center m-0.5 gap-2 text-left cursor-pointer"
         >
           <span aria-hidden="true" className="material-icons shrink-0 text-[20px]!">

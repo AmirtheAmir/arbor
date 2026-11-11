@@ -13,6 +13,7 @@ import { parseGitHubRepositoryUrl } from "@/components/organisms/RepositoryInput
 import { loadRepository } from "@/components/organisms/RepositoryInput/github/loadRepository";
 import { REPOSITORY_PROGRESS } from "@/components/organisms/RepositoryInput/github/repositoryProgress";
 import type { RepositoryInputState } from "@/types/repository";
+import { soundManager } from "@/lib/audio/soundManager";
 import styles from "./RepositoryInput.module.css";
 
 const INITIAL_STATE: RepositoryInputState = { status: "idle", url: "" };
@@ -54,6 +55,7 @@ export function RepositoryInput() {
 
   const { contextSafe } = useGSAP(() => {
     if (state.status === "success" && overview.current) {
+      soundManager.play("overviewAppear");
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       gsap.fromTo(overview.current, { opacity: 0 }, {
         opacity: 1,
@@ -62,6 +64,7 @@ export function RepositoryInput() {
       });
     }
     return () => {
+      soundManager.stop("overviewAppear");
       completionTimeline.current?.kill();
       completionTimeline.current = null;
     };
@@ -126,6 +129,12 @@ export function RepositoryInput() {
     container.current?.querySelector<HTMLInputElement>("#repository-url")?.focus();
   }
 
+  function handleClearRequest() {
+    if (clearConfirmationOpen) return;
+    soundManager.play("confirmation");
+    setClearConfirmationOpen(true);
+  }
+
   return (
     <div ref={container} className="flex h-full min-h-0 w-full flex-col gap-3 md:flex-row">
       <div className="flex min-h-0 w-full flex-1 flex-col md:w-[min(445px,calc(100vw-48px))] md:shrink-0 md:flex-none">
@@ -135,7 +144,7 @@ export function RepositoryInput() {
             value={state.url}
             onChange={handleInputChange}
             buttonState={buttonState}
-            onClear={() => setClearConfirmationOpen(true)}
+            onClear={handleClearRequest}
           />
         </form>
         {(loading || loadedRepository) && (

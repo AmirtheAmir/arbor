@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import ts from "typescript";
 import { gsap } from "gsap";
@@ -8,9 +8,15 @@ import { gsap } from "gsap";
 // Node strips TypeScript for the existing tests; transpile JSX for this controller's module.
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    return next(specifier.startsWith("@/")
-      ? new URL(`../src/${specifier.slice(2)}.tsx`, import.meta.url).href
-      : specifier, context);
+    if (specifier.startsWith("@/")) {
+      const base = new URL(`../src/${specifier.slice(2)}`, import.meta.url).href;
+      const extension = [".ts", ".tsx"].find((suffix) => existsSync(new URL(base + suffix)));
+      return next(extension ? base + extension : base, context);
+    }
+    if (specifier === "./sounds" && context.parentURL?.endsWith("/soundManager.ts")) {
+      return next(new URL("./sounds.ts", context.parentURL).href, context);
+    }
+    return next(specifier, context);
   },
   load(url, context, next) {
     if (!url.endsWith(".tsx")) return next(url, context);
@@ -23,6 +29,7 @@ const hooks = registerHooks({
   },
 });
 const { createLoadingBarAnimation } = await import("../src/components/molecules/LoadingBar/LoadingBar.tsx");
+const { soundManager, SoundManager } = await import("../src/lib/audio/soundManager.ts");
 hooks.deregister();
 
 let disposers = [];
@@ -71,6 +78,82 @@ function bar(reduced = false) {
   disposers.push(controls.dispose);
   return { ...controls, dots, counter, completions, attributes, percentages, listeners, motionPreference };
 }
+
+function loadingSound(context) {
+  const audio = {
+    paused: true, currentTime: 0, plays: 0,
+    play() { this.paused = false; this.plays += 1; return Promise.resolve(); },
+    pause() { this.paused = true; },
+  };
+  const manager = new SoundManager({ createAudio: () => audio });
+  context.mock.method(soundManager, "play", (...args) => manager.play(...args));
+  context.mock.method(soundManager, "stop", (...args) => manager.stop(...args));
+  return audio;
+}
+
+test("loading audio restarts for each advancing milestone and stops when that milestone finishes", (context) => {
+  const audio = loadingSound(context);
+  const view = bar();
+  assert.equal(audio.plays, 0);
+  for (const [index, milestone] of [5, 15, 20, 65, 85, 95, 100].entries()) {
+    audio.currentTime = 0.7;
+    view.update(milestone);
+    assert.equal(audio.plays, index + 1);
+    assert.equal(audio.currentTime, 0);
+    assert.equal(audio.loop, true);
+    advance(0.1);
+    assert.equal(audio.paused, false);
+    advance(4);
+    assert.equal(audio.paused, true);
+    assert.equal(audio.currentTime, 0);
+    view.update(milestone);
+    assert.equal(audio.plays, index + 1, "duplicate milestones must not restart audio");
+  }
+  assert.equal(view.counter.textContent, "100%");
+  assert.equal(view.completions.length, 1);
+  advance(2);
+  assert.equal(audio.paused, true);
+  assert.equal(audio.plays, 7);
+});
+
+test("rapid stage changes restart audio without an old stage stopping it, and disposal stops it", (context) => {
+  const audio = loadingSound(context);
+  const view = bar();
+  view.update(5);
+  advance(0.08);
+  audio.currentTime = 0.08;
+  view.update(65);
+  assert.equal(audio.currentTime, 0);
+  assert.equal(audio.plays, 2);
+  advance(0.4);
+  assert.equal(audio.paused, false);
+  advance(4);
+  assert.equal(audio.paused, true);
+  view.update(100);
+  assert.equal(audio.paused, false);
+  view.dispose();
+  assert.equal(audio.paused, true);
+  view.update(100);
+  advance(4);
+  assert.equal(audio.plays, 3);
+  assert.equal(view.completions.length, 0);
+});
+
+test("reduced motion stops loading audio as soon as each milestone is revealed", (context) => {
+  const audio = loadingSound(context);
+  const view = bar();
+  view.update(65);
+  advance(0.1);
+  assert.equal(audio.paused, false);
+  view.motionPreference.matches = true;
+  view.listeners.forEach((callback) => callback());
+  assert.equal(audio.paused, true);
+  view.update(95);
+  assert.equal(audio.paused, true);
+  view.update(100);
+  assert.equal(audio.paused, true);
+  assert.equal(view.completions.length, 1);
+});
 
 test("the percentage advances by two through odd milestones and finishes at 100", () => {
   const view = bar();
