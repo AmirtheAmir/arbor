@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
-import { Rajdhani } from "next/font/google";
+import { Rajdhani, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { cn } from "@/lib/utils";
+import { SiteLoader } from "@/components/organisms/SiteLoader/SiteLoader";
+
+const jetbrainsMono = JetBrains_Mono({subsets:['latin'],variable:'--font-mono'});
 
 const rajdhani = Rajdhani({
   variable: "--font-rajdhani",
@@ -15,11 +19,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={rajdhani.variable}>
+    <html lang="en" className={cn("font-mono", jetbrainsMono.variable, rajdhani.variable)}>
       <head>
         <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
       </head>
-      <body>{children}</body>
+      <body><SiteLoader>{children}</SiteLoader></body>
     </html>
   );
 }
