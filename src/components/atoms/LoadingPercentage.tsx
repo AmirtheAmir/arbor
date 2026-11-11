@@ -1,7 +1,9 @@
+import type { Ref } from "react";
+
 interface LoadingPercentageProps {
-  value: number;
+  ref?: Ref<HTMLSpanElement>;
 }
 
-export function LoadingPercentage({ value }: LoadingPercentageProps) {
-  return <span className="w-8.75 shrink-0 font-h8 tabular-nums text-text-accent">{value}%</span>;
+export function LoadingPercentage({ ref }: LoadingPercentageProps) {
+  return <span ref={ref} className="w-8.5 shrink-0 font-h8 tabular-nums text-text-accent">0%</span>;
 }

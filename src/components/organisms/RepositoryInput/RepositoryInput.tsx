@@ -1,5 +1,7 @@
 "use client";
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { gsap } from "gsap";
+import { useGSAP } from "@gsap/react";
 import { LoadingBar } from "@/components/molecules/LoadingBar/LoadingBar";
 import { RepositoryInputField } from "@/components/molecules/RepositoryInputField/RepositoryInputField";
 import { RepositoryGraph } from "@/components/organisms/RepositoryGraph/RepositoryGraph";
@@ -13,8 +15,15 @@ import styles from "./RepositoryInput.module.css";
 
 const INITIAL_STATE: RepositoryInputState = { status: "idle", url: "" };
 
+gsap.registerPlugin(useGSAP);
+
 export function RepositoryInput() {
   const [state, setState] = useState<RepositoryInputState>(INITIAL_STATE);
+  const container = useRef<HTMLDivElement>(null);
+  const loadingContainer = useRef<HTMLDivElement>(null);
+  const overview = useRef<HTMLDivElement>(null);
+  const completionTimeline = useRef<gsap.core.Timeline | null>(null);
+  const requestId = useRef(0);
   const loading = state.status === "loading";
   const loadedRepository =
     state.status === "success" || state.status === "loading" ? state.loadedRepository ?? null : null;
@@ -33,10 +42,47 @@ export function RepositoryInput() {
         : "disabled";
 
   const handleGraphReady = useCallback(() => {
-    setState((current) => current.status === "loading" && current.loadedRepository
-      ? { status: "success", url: current.url, loadedRepository: current.loadedRepository }
+    setState((current) => current.status === "loading" && current.loadedRepository && current.progress < REPOSITORY_PROGRESS.graph
+      ? { ...current, progress: REPOSITORY_PROGRESS.graph }
       : current);
   }, []);
+
+  useEffect(() => () => { requestId.current += 1; }, []);
+
+  const { contextSafe } = useGSAP(() => {
+    if (state.status === "success" && overview.current) {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      gsap.fromTo(overview.current, { opacity: 0 }, {
+        opacity: 1,
+        duration: reducedMotion ? 0 : 0.3,
+        ease: "power2.out",
+      });
+    }
+    return () => {
+      completionTimeline.current?.kill();
+      completionTimeline.current = null;
+    };
+  }, { dependencies: [state.status], scope: container, revertOnUpdate: true });
+
+  const handleLoadingComplete = useCallback(() => {
+    contextSafe(() => {
+      if (!loadingContainer.current || completionTimeline.current) return;
+      const completedRequest = requestId.current;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      completionTimeline.current = gsap.timeline({
+        onComplete: () => {
+          if (requestId.current !== completedRequest) return;
+          setState((current) => current.status === "loading" && current.loadedRepository && current.progress === REPOSITORY_PROGRESS.graph
+            ? { status: "success", url: current.url, loadedRepository: current.loadedRepository }
+            : current);
+        },
+      }).to(loadingContainer.current, {
+        opacity: 0,
+        duration: reducedMotion ? 0 : 0.3,
+        ease: "power2.out",
+      }, 0.4);
+    })();
+  }, [contextSafe]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,29 +93,36 @@ export function RepositoryInput() {
     if (!parsed) return;
 
     const submittedUrl = state.url;
+    const submittedRequest = ++requestId.current;
     setState({ status: "loading", url: submittedUrl, progress: 0 });
 
     try {
       const loadedRepository = await loadRepository(parsed.owner, parsed.name, (stage) => {
         const nextProgress = Math.min(REPOSITORY_PROGRESS.details, REPOSITORY_PROGRESS[stage]);
-        setState((current) => current.status === "loading" && current.url === submittedUrl && nextProgress > current.progress
+        setState((current) => requestId.current === submittedRequest && current.status === "loading" && current.url === submittedUrl && nextProgress > current.progress
           ? { ...current, progress: nextProgress }
           : current);
       });
-      setState((current) => current.status === "loading" && current.url === submittedUrl
+      setState((current) => requestId.current === submittedRequest && current.status === "loading" && current.url === submittedUrl
         ? { ...current, loadedRepository, progress: REPOSITORY_PROGRESS.details }
         : current);
     } catch {
-      setState({ status: "error", url: submittedUrl });
+      if (requestId.current === submittedRequest) setState({ status: "error", url: submittedUrl });
     }
   }
 
   function handleInputChange(value: string) {
+    requestId.current += 1;
     setState({ status: "idle", url: value });
   }
 
+  function handleClear() {
+    requestId.current += 1;
+    setState(INITIAL_STATE);
+  }
+
   return (
-    <div className="flex h-full min-h-0 w-full flex-col gap-3 md:flex-row">
+    <div ref={container} className="flex h-full min-h-0 w-full flex-col gap-3 md:flex-row">
       <div className="flex min-h-0 w-full flex-1 flex-col md:w-[min(445px,calc(100vw-48px))] md:shrink-0 md:flex-none">
         <h1 className="shrink-0 font-h1 uppercase text-text-primary">Arbor</h1>
         <form onSubmit={handleSubmit} className="mt-1 shrink-0">
@@ -77,19 +130,18 @@ export function RepositoryInput() {
             value={state.url}
             onChange={handleInputChange}
             buttonState={buttonState}
-            onClear={() => setState(INITIAL_STATE)}
+            onClear={handleClear}
           />
         </form>
         {(loading || loadedRepository) && (
           <div className="mt-3 grid min-h-0 flex-1">
-            <div
-              aria-hidden={!loading}
-              className={`col-start-1 row-start-1 ${loading ? "opacity-100" : "opacity-0"} transition-opacity duration-300`}
-            >
-              <LoadingBar progress={progress} />
-            </div>
+            {loading && (
+              <div ref={loadingContainer} className="col-start-1 row-start-1">
+                <LoadingBar progress={progress} onComplete={handleLoadingComplete} />
+              </div>
+            )}
             {state.status === "success" && (
-              <div className={`col-start-1 row-start-1 min-h-0 ${styles.overview}`}>
+              <div ref={overview} className={`col-start-1 row-start-1 min-h-0 ${styles.overview}`}>
                 <RepositoryOverview loadedRepository={state.loadedRepository} />
               </div>
             )}

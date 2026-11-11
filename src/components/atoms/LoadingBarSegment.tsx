@@ -1,11 +1,14 @@
+import type { Ref } from "react";
+
 interface LoadingBarSegmentProps {
-  filled: boolean;
+  ref?: Ref<HTMLSpanElement>;
 }
 
-export function LoadingBarSegment({ filled }: LoadingBarSegmentProps) {
+export function LoadingBarSegment({ ref }: LoadingBarSegmentProps) {
   return (
     <span
-      className={`h-7 w-3.5 shrink-0 ${filled ? "visible" : "invisible"} bg-text-accent`}
+      ref={ref}
+      className="h-7 w-3.5 shrink-0 opacity-0 bg-text-accent"
     />
   );
 }
