@@ -3,9 +3,12 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+@source "../components/**/*.{ts,tsx}";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  --color-giallo-100: rgb(111 19 1 / 56%);
   --color-giallo-300: #FD3516;
   --color-sand-50: #e7e6e4;
   --color-sand-600: #615f56;
@@ -13,9 +16,13 @@
   --color-sand-1000: #363530;
   --color-sand-1100: #2b2a26;
   --color-sand-1300: #1a1917;
+  --color-sand-1300-24: rgb(26 25 23 / 24%);
 
   --color-background-base: var(--color-sand-1300);
+  --color-background-inverse: var(--color-sand-50);
+  --color-background-base-active: var(--color-sand-1300-24);
   --color-background-surface: var(--color-sand-1100);
+  --color-background-interactive-base: var(--color-giallo-100);
   --color-background-interactive-hover: var(--color-giallo-300);
   --color-text-accent: var(--color-giallo-300);
   --color-text-on-accent: var(--color-sand-1300);
@@ -60,6 +67,14 @@
   font-weight: 600;
   line-height: 18px;
   letter-spacing: 0.01em;
+}
+
+@utility font-h9 {
+  font-family: var(--font-rajdhani), sans-serif;
+  font-size: 12.64px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.015em;
 }
 
 body {

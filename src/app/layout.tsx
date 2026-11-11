@@ -15,6 +15,7 @@ const rajdhani = Rajdhani({
 
 export const metadata: Metadata = {
   title: "Arbor",
+  description: "Architecture Behind Code",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

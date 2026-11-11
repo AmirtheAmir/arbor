@@ -4,8 +4,10 @@ import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { LoadingBar } from "@/components/molecules/LoadingBar/LoadingBar";
 import { RepositoryInputField } from "@/components/molecules/RepositoryInputField/RepositoryInputField";
+import { RepositoryTitle } from "@/components/molecules/RepositoryTitle/RepositoryTitle";
 import { RepositoryGraph } from "@/components/organisms/RepositoryGraph/RepositoryGraph";
 import { RepositoryOverview } from "@/components/organisms/RepositoryOverview/RepositoryOverview";
+import { ClearConfirmationModal } from "@/components/organisms/ClearConfirmationModal/ClearConfirmationModal";
 import type { VisualizeButtonState } from "@/components/atoms/VisualizeButton";
 import { parseGitHubRepositoryUrl } from "@/components/organisms/RepositoryInput/github/fetchRepository";
 import { loadRepository } from "@/components/organisms/RepositoryInput/github/loadRepository";
@@ -19,6 +21,7 @@ gsap.registerPlugin(useGSAP);
 
 export function RepositoryInput() {
   const [state, setState] = useState<RepositoryInputState>(INITIAL_STATE);
+  const [clearConfirmationOpen, setClearConfirmationOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const loadingContainer = useRef<HTMLDivElement>(null);
   const overview = useRef<HTMLDivElement>(null);
@@ -117,20 +120,22 @@ export function RepositoryInput() {
   }
 
   function handleClear() {
+    setClearConfirmationOpen(false);
     requestId.current += 1;
     setState(INITIAL_STATE);
+    container.current?.querySelector<HTMLInputElement>("#repository-url")?.focus();
   }
 
   return (
     <div ref={container} className="flex h-full min-h-0 w-full flex-col gap-3 md:flex-row">
       <div className="flex min-h-0 w-full flex-1 flex-col md:w-[min(445px,calc(100vw-48px))] md:shrink-0 md:flex-none">
-        <h1 className="shrink-0 font-h1 uppercase text-text-primary">Arbor</h1>
+        <RepositoryTitle />
         <form onSubmit={handleSubmit} className="mt-1 shrink-0">
           <RepositoryInputField
             value={state.url}
             onChange={handleInputChange}
             buttonState={buttonState}
-            onClear={handleClear}
+            onClear={() => setClearConfirmationOpen(true)}
           />
         </form>
         {(loading || loadedRepository) && (
@@ -156,6 +161,12 @@ export function RepositoryInput() {
             onReady={handleGraphReady}
           />
         </div>
+      )}
+      {clearConfirmationOpen && (
+        <ClearConfirmationModal
+          onConfirm={handleClear}
+          onCancel={() => setClearConfirmationOpen(false)}
+        />
       )}
     </div>
   );
