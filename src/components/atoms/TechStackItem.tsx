@@ -8,7 +8,7 @@ interface TechStackItemProps {
 export function TechStackItem({ technology, last }: TechStackItemProps) {
   return (
     <span className="inline-flex items-center gap-3 whitespace-nowrap">
-      {technology}
+      {technology.name}
       {!last && <span aria-hidden="true" className="text-stroke-primary">
         |
       </span>}

@@ -13,7 +13,7 @@ export function OverviewTechStack({ techStack }: { techStack: TechStack }) {
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {technologies.map((technology, index) => (
               <TechStackItem
-                key={technology}
+                key={technology.name}
                 technology={technology}
                 last={index === technologies.length - 1}
               />

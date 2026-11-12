@@ -96,15 +96,46 @@ export interface RepositoryAnalysisResult extends ModuleAnalysisResult {
   externalServices: ExternalService[];
 }
 
-export type Technology =
-  | "React"
-  | "Next.js"
-  | "Vue"
-  | "Angular"
-  | "Svelte"
-  | "TypeScript"
-  | "Tailwind CSS"
-  | "Vite";
+export type TechnologyCategory =
+  | "Frameworks"
+  | "Programming Languages"
+  | "UI Libraries"
+  | "Styling & CSS"
+  | "Databases & Database Drivers"
+  | "ORMs & Query Builders"
+  | "Backend Frameworks"
+  | "Authentication & Authorization"
+  | "State Management"
+  | "Data Fetching & API Clients"
+  | "Testing & Quality Assurance"
+  | "Build Tools & Bundlers"
+  | "Infrastructure & Deployment"
+  | "Cloud Services & SDKs"
+  | "Analytics & Monitoring"
+  | "Payments"
+  | "Content Management Systems"
+  | "Animation & Graphics"
+  | "Developer Tools"
+  | "Other recognized technologies";
+
+/** One technology per entry; package names are exact, direct evidence only. */
+export interface TechnologyRegistryEntry {
+  readonly name: string;
+  readonly category: TechnologyCategory;
+  readonly packages: readonly [string, ...string[]];
+}
+
+export type TechnologyDependencyType = "runtime" | "development" | "both";
+export type TechnologyConfidence = "direct" | "indirect";
+
+export interface Technology {
+  name: string;
+  category: TechnologyCategory;
+  /** Only matching packages declared in the root manifest, in registry order. */
+  packages: string[];
+  dependencyType: TechnologyDependencyType;
+  confidence: TechnologyConfidence;
+}
 
 export interface TechStack {
   technologies: Technology[];

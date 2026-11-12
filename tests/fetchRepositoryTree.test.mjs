@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchRepositoryTree } from "../src/components/organisms/RepositoryInput/github/fetchRepositoryTree.ts";
+import { registerHooks } from "node:module";
+const hook = registerHooks({ resolve(specifier, context, next) {
+  return next(specifier.startsWith("@/")
+    ? new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url).href : specifier, context);
+} });
+const { fetchRepositoryTree } = await import("../src/components/organisms/RepositoryInput/github/fetchRepositoryTree.ts");
+hook.deregister();
 
 const repository = {
   owner: "example",
@@ -54,4 +60,12 @@ test("rejects an unsuccessful GitHub response", async (context) => {
   context.mock.method(globalThis, "fetch", async () => new Response(null, { status: 404 }));
 
   await assert.rejects(fetchRepositoryTree(repository), /tree request failed \(404\)/);
+});
+
+test("rejects a tree over 10,000 entries even when it contains only assets", async (context) => {
+  context.mock.method(globalThis, "fetch", async () => Response.json({
+    sha: "root", truncated: false,
+    tree: Array.from({ length: 10001 }, (_, i) => ({ path: `assets/${i}.png`, type: "blob", sha: "asset" })),
+  }));
+  await assert.rejects(fetchRepositoryTree(repository), /10,000 tree-entry limit/);
 });

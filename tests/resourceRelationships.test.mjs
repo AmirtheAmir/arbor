@@ -165,6 +165,22 @@ function tarEntry(path, content) {
   return Buffer.concat([header, data, Buffer.alloc((512 - data.length % 512) % 512)]);
 }
 
+test("malformed CSS URL tokens are consumed once and do not invent nested references", () => {
+  const path = "theme.css";
+  const result = analyze([{ path, content: `
+    a { background: url(bad(url('./fake.png'))); mask: url('./real.svg'); }
+    b { background: url('missing-close.png' ; background: url('./after.png'); }
+    @import url(bad(url('./fake.css')));
+    @import './real.css';
+    c { background: url(url(url(
+  ` }], ["fake.png", "real.svg", "after.png", "fake.css", "real.css"]);
+  assert.deepEqual(result.relationships, [
+    edge(path, "real.svg", "asset-reference", "./real.svg"),
+    edge(path, "after.png", "asset-reference", "./after.png"),
+    edge(path, "real.css", "stylesheet-import", "./real.css"),
+  ]);
+});
+
 test("one bounded archive stream retains CSS/SVG/HTML text and skips referenced binaries", () => {
   const files = [
     ["src/page.tsx", "import './main.css';"], ["src/main.css", "a{background:url('../public/a.png')}"],

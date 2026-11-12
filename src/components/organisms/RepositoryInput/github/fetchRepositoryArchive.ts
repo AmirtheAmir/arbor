@@ -10,11 +10,11 @@ import type {
   ModuleSourceFile,
 } from "@/types/moduleRelationships";
 import type { RepositoryData } from "@/types/repository";
+import { MAX_ANALYSIS_SOURCE_FILES as MAX_SOURCE_FILES } from "@/lib/repositoryLimits";
 
 // Separate limits cap the compressed download, requested files, and extracted data.
 const MEBIBYTE = 1024 * 1024;
 const MAX_ARCHIVE_BYTES = 32 * MEBIBYTE;
-const MAX_SOURCE_FILES = 1000;
 const ARCHIVE_TIMEOUT_MS = 120_000;
 const ARCHIVE_IDLE_TIMEOUT_MS = 30_000;
 
@@ -46,6 +46,7 @@ const extractionLimits = {
 export async function fetchRepositoryArchive(
   repository: Pick<RepositoryData, "owner" | "name" | "defaultBranch">,
   sourcePaths: Set<string>,
+  signal?: AbortSignal,
 ): Promise<{ sourceFiles: ModuleSourceFile[]; config?: ModuleAliasConfig }> {
   if (sourcePaths.size > MAX_SOURCE_FILES) {
     throw new RepositoryArchiveLimitError(
@@ -60,6 +61,7 @@ export async function fetchRepositoryArchive(
   const url = `https://codeload.github.com/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}/tar.gz/refs/heads/${ref}`;
   // Request the public archive host directly, avoiding the github.com redirect.
   const controller = new AbortController();
+  const downloadSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
   const timeoutMs = configuredTimeout("ARBOR_ARCHIVE_TIMEOUT_MS", ARCHIVE_TIMEOUT_MS);
   const idleTimeoutMs = configuredTimeout("ARBOR_ARCHIVE_IDLE_TIMEOUT_MS", ARCHIVE_IDLE_TIMEOUT_MS);
   let archiveBytes = 0;
@@ -79,7 +81,8 @@ export async function fetchRepositoryArchive(
   );
 
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    downloadSignal.throwIfAborted();
+    const response = await fetch(url, { signal: downloadSignal });
     //Download the archive, The signal allows Arbor to cancel the request if it takes too long.
     if (!response.ok || !response.body) {
       throw new Error(`GitHub archive download failed (${response.status}).`);
@@ -128,7 +131,7 @@ export async function fetchRepositoryArchive(
       countArchiveBytes,
       createGunzip(),
       extract,
-      { signal: controller.signal },
+      { signal: downloadSignal },
     );
     // A successful pipeline means all chunks arrived; finish verifies the tar end.
     //Streaming, For example, if GitHub sends 64 KB of compressed data, Node.js can begin processing it while the rest is still downloading.

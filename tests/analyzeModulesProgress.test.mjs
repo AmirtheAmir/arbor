@@ -10,9 +10,11 @@ const hook = registerHooks({ resolve(specifier, context, next) {
 const { POST } = await import("../src/app/api/analyze-modules/route.ts");
 hook.deregister();
 
+process.env.VERCEL = "1";
+let clientNumber = 0;
 function request(stream = true, files = false) {
   return new Request("http://localhost/api/analyze-modules", { method: "POST",
-    headers: { "Content-Type": "application/json", ...(stream ? { Accept: "application/x-ndjson" } : {}) },
+    headers: { "Content-Type": "application/json", "x-forwarded-for": `192.0.2.${++clientNumber}`, ...(stream ? { Accept: "application/x-ndjson" } : {}) },
     body: JSON.stringify({ repository: { owner: "example", name: "project", defaultBranch: "main" },
       tree: { sha: "root", items: files ? [{ path: "src/main.ts", name: "main.ts", type: "file", sha: "main" }] : [] },
     }),
@@ -64,7 +66,6 @@ test("stream begins before archive completion and releases concurrency slots aft
 });
 
 test("stream carries an error status while JSON callers retain the HTTP timeout status", async (context) => {
-  context.mock.method(console, "warn", () => {});
   context.mock.method(globalThis, "fetch", async () => {
     const error = new Error("Archive timed out"); error.name = "AbortError"; throw error;
   });

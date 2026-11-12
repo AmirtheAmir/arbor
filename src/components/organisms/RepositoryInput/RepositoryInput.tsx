@@ -28,6 +28,7 @@ export function RepositoryInput() {
   const overview = useRef<HTMLDivElement>(null);
   const completionTimeline = useRef<gsap.core.Timeline | null>(null);
   const requestId = useRef(0);
+  const activeRequest = useRef<AbortController | null>(null);
   const loading = state.status === "loading";
   const loadedRepository =
     state.status === "success" || state.status === "loading" ? state.loadedRepository ?? null : null;
@@ -51,7 +52,10 @@ export function RepositoryInput() {
       : current);
   }, []);
 
-  useEffect(() => () => { requestId.current += 1; }, []);
+  useEffect(() => () => {
+    requestId.current += 1;
+    activeRequest.current?.abort();
+  }, []);
 
   const { contextSafe } = useGSAP(() => {
     if (state.status === "success" && overview.current) {
@@ -100,6 +104,9 @@ export function RepositoryInput() {
 
     const submittedUrl = state.url;
     const submittedRequest = ++requestId.current;
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
     setState({ status: "loading", url: submittedUrl, progress: 0 });
 
     try {
@@ -108,21 +115,25 @@ export function RepositoryInput() {
         setState((current) => requestId.current === submittedRequest && current.status === "loading" && current.url === submittedUrl && nextProgress > current.progress
           ? { ...current, progress: nextProgress }
           : current);
-      });
+      }, controller.signal);
       setState((current) => requestId.current === submittedRequest && current.status === "loading" && current.url === submittedUrl
         ? { ...current, loadedRepository, progress: REPOSITORY_PROGRESS.details }
         : current);
     } catch {
       if (requestId.current === submittedRequest) setState({ status: "error", url: submittedUrl });
+    } finally {
+      if (activeRequest.current === controller) activeRequest.current = null;
     }
   }
 
   function handleInputChange(value: string) {
+    activeRequest.current?.abort();
     requestId.current += 1;
     setState({ status: "idle", url: value });
   }
 
   function handleClear() {
+    activeRequest.current?.abort();
     setClearConfirmationOpen(false);
     requestId.current += 1;
     setState(INITIAL_STATE);

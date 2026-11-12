@@ -17,14 +17,16 @@ export async function loadRepository(
   owner: string,
   name: string,
   onProgress?: (stage: RepositoryProgressStage) => void,
+  signal?: AbortSignal,
 ): Promise<LoadedRepository> {
+  signal?.throwIfAborted();
   const repository = await fetchRepository(owner, name);
+  signal?.throwIfAborted();
   onProgress?.("repository");
   const tree = await fetchRepositoryTree(repository);
+  signal?.throwIfAborted();
   let fileClassification = classifyRepositoryFiles(tree);
   onProgress?.("tree");
-
-  console.log("Arbor repository file classification:", fileClassification);
 
   let techStack: TechStack = { technologies: [], dependencyCount: null };
   const packageFile = tree.items.find(
@@ -33,6 +35,7 @@ export async function loadRepository(
 
   if (packageFile) {
     const contents = await fetchRepositoryFile(repository, packageFile);
+    signal?.throwIfAborted();
     const manifest = JSON.parse(contents) as PackageManifest;
     techStack = detectTechStack(manifest);
   }
@@ -43,10 +46,12 @@ export async function loadRepository(
   let externalServices: LoadedRepository["externalServices"] = [];
   let detailsReported = false;
   try {
+    signal?.throwIfAborted();
     const response = await fetch("/api/analyze-modules", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
       body: JSON.stringify({ repository, tree }),
+      signal,
     });
     if (response.ok) {
       const analysis = await readRepositoryAnalysis(response, (stage) => {
@@ -61,13 +66,14 @@ export async function loadRepository(
       };
       entryPoints = analysis.entryPoints;
       externalServices = analysis.externalServices;
-      console.log("Arbor module relationships:", moduleRelationships);
     }
   } catch {
+    signal?.throwIfAborted();
     // Module analysis is supplemental; repository details remain available.
   }
   // Supplemental analysis may be unavailable; the existing fallback is now ready
   // for graph layout. Never report graph completion from the data loader.
+  signal?.throwIfAborted();
   if (!detailsReported) onProgress?.("details");
 
   return { repository, tree, techStack, fileClassification, moduleRelationships, entryPoints, externalServices };

@@ -3,34 +3,35 @@ import type {
   TechStack,
   Technology,
 } from "@/types/repository";
-
-// Only packages in this mapping are displayed as recognized technologies.
-const technologyPackages: ReadonlyArray<[Technology, string]> = [
-  ["Next.js", "next"],
-  ["React", "react"],
-  ["Vue", "vue"],
-  ["Angular", "@angular/core"],
-  ["Svelte", "svelte"],
-  ["TypeScript", "typescript"],
-  ["Tailwind CSS", "tailwindcss"],
-  ["Vite", "vite"],
-];
+import { technologyRegistry } from "@/components/organisms/RepositoryDetail/analysis/technologyRegistry";
 
 /**
- * Infers the displayed stack from a root package.json manifest.
- * Runtime and development dependencies share one Set so each package counts
- * once, while the mapping keeps technology names and their display order fixed.
+ * Detects technologies exclusively from the root package.json dependencies.
+ * Registry order fixes technology and package ordering regardless of manifest
+ * key order. Related packages share one entry; no transitive dependencies,
+ * framework prerequisites, or database providers are inferred.
  */
 export function detectTechStack(manifest: PackageManifest): TechStack {
-  const dependencyNames = new Set([
-    ...Object.keys(manifest.dependencies ?? {}),
-    ...Object.keys(manifest.devDependencies ?? {}),
-  ]);
+  const runtimePackages = new Set(Object.keys(manifest.dependencies ?? {}));
+  const developmentPackages = new Set(Object.keys(manifest.devDependencies ?? {}));
+  const dependencyNames = new Set([...runtimePackages, ...developmentPackages]);
 
   return {
-    technologies: technologyPackages
-      .filter(([, packageName]) => dependencyNames.has(packageName))
-      .map(([technology]) => technology),
+    technologies: technologyRegistry.flatMap<Technology>((entry) => {
+      const packages = entry.packages.filter((packageName) => dependencyNames.has(packageName));
+      if (packages.length === 0) return [];
+
+      const hasRuntime = packages.some((packageName) => runtimePackages.has(packageName));
+      const hasDevelopment = packages.some((packageName) => developmentPackages.has(packageName));
+
+      return [{
+        name: entry.name,
+        category: entry.category,
+        packages,
+        dependencyType: hasRuntime && hasDevelopment ? "both" : hasRuntime ? "runtime" : "development",
+        confidence: "direct",
+      }];
+    }),
     dependencyCount: dependencyNames.size,
   };
 }

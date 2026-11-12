@@ -12,6 +12,11 @@
 
 # testing
 /coverage
+/tests/
+
+# local project guidance
+/AGENTS.md
+/REPOSITORY_FLOW.md
 
 # next.js
 /.next/

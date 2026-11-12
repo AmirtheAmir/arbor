@@ -70,18 +70,20 @@ function cssUrl(text: string, start: number) {
   const content = cssTrivia(text, start + prefix[0].length);
   if (["'", '"'].includes(text[content])) {
     const value = quoted(text, content);
-    if (!value) return null;
+    if (!value) return { value: null, end: text.length };
     const close = cssTrivia(text, value.end);
-    return text[close] === ")" ? { value: value.value, end: close + 1 } : null;
+    return text[close] === ")" ? { value: value.value, end: close + 1 } : { value: null, end: close };
   }
   let end = content;
   while (end < text.length && text[end] !== ")") {
     if (text[end] === "\\") end += 1;
     end += 1;
   }
-  if (end === text.length) return null;
+  // Even malformed tokens consume everything scanned. Returning null here used
+  // to retry at each nested `url(` and scan the same suffix quadratically.
+  if (end >= text.length) return { value: null, end: text.length };
   const value = text.slice(content, end).trim();
-  if (/["'(]/.test(value)) return null;
+  if (/["'(]/.test(value)) return { value: null, end: end + 1 };
   return { value, end: end + 1 };
 }
 
@@ -107,8 +109,9 @@ function stylesheetReferences(text: string): ResourceReference[] {
       while (index < text.length) {
         const value = ["'", '"'].includes(text[index]) ? quoted(text, index) : cssUrl(text, index);
         if (!value) break;
-        add(value.value, "stylesheet-import");
+        if (value.value !== null) add(value.value, "stylesheet-import");
         index = cssTrivia(text, value.end);
+        if (value.value === null) break;
         if (text[index] !== "," || atRule[1].toLowerCase() !== "import") break;
         index = cssTrivia(text, index + 1);
       }
@@ -131,7 +134,11 @@ function stylesheetReferences(text: string): ResourceReference[] {
       continue;
     }
     const url = /u/i.test(text[index]) && (index === 0 || !/[\w-]/.test(text[index - 1])) ? cssUrl(text, index) : null;
-    if (url) { add(url.value, "asset-reference"); index = url.end; continue; }
+    if (url) {
+      if (url.value !== null) add(url.value, "asset-reference");
+      index = url.end;
+      continue;
+    }
     index += 1;
   }
   return references;

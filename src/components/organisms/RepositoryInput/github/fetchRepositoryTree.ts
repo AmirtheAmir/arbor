@@ -4,6 +4,7 @@ import type {
   RepositoryTree,
   RepositoryTreeItem,
 } from "@/types/repository";
+import { MAX_REPOSITORY_TREE_ENTRIES } from "@/lib/repositoryLimits";
 
 /**
  * Fetches the default branch's recursive Git tree for file discovery.
@@ -38,6 +39,10 @@ export async function fetchRepositoryTree(
     typeof data.sha !== "string"
   ) {
     throw new Error("GitHub returned an invalid file tree response.");
+  }
+
+  if (data.tree.length > MAX_REPOSITORY_TREE_ENTRIES) {
+    throw new Error("Repository exceeds the 10,000 tree-entry limit.");
   }
 
   const items: RepositoryTreeItem[] = data.tree.map((entry) => {
