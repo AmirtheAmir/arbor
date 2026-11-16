@@ -1,90 +1,55 @@
 # Arbor
 
-**Architecture Behind Code**
+Arbor visualizes public GitHub repositories as interactive file and dependency graphs. Built with Next.js and TypeScript, it classifies files, detects declared technologies and supported service usage, and identifies Next.js routes and application entry points.
 
-Explore a public GitHub repository as an interactive map of files, dependencies and entry points.
-
-[Live demo & application preview](https://arborengine.vercel.app/)
+[Live Demo](https://arborengine.vercel.app/)
 
 ## Overview
 
-Arbor helps you understand a codebase without opening every file. Submit a repository, review its stack and entry points, then follow the connections between files.
+Arbor helps developers orient themselves in an unfamiliar codebase by connecting repository metadata, file responsibilities, and source dependencies in one view. Users submit a public GitHub repository, inspect its overview, and follow relationships between files on a navigable graph.
 
-It loads GitHub metadata and the file tree, detects installed technologies, analyzes supported source files and builds an architecture graph.
+Analysis focuses on public Next.js projects and supported JavaScript, TypeScript, stylesheet, and markup files. Technology detection reads the root package manifest, while source analysis uses static evidence to identify relationships and supported integrations; runtime behavior and dynamically computed paths are outside its scope.
 
 ## Key Features
 
-- GitHub repository metadata and file-tree analysis.
-- Package-based technology detection across 20 categories.
-- Semantic file classification using source evidence and path conventions.
-- Dependency visualization for imports, re-exports, stylesheets and assets.
-- Next.js entry-point and API-route detection.
-- Interactive architecture graph with direct-dependency highlighting.
-- Repository overview with owner, branch, visibility, file counts and detected services.
+- **Repository Overview:** Display repository owner, name, default branch, visibility, and file and folder counts from GitHub metadata and the recursive tree.
+- **Technology Detection:** Match root dependencies and development dependencies against a categorized technology registry, retaining the package evidence for each match.
+- **File Classification:** Categorize files using source behavior, framework conventions, formats, and path rules to distinguish UI, routing, application logic, data, tests, and other responsibilities.
+- **Dependency Mapping:** Connect files through resolved imports, re-exports, literal dynamic imports, stylesheet dependencies, and asset references, including supported path aliases.
+- **Entry Point Detection:** Identify Next.js pages, API routes, and application shells, plus React bootstrap files with supporting import evidence; expand entries to inspect their type and route.
+- **Service Detection:** Identify supported SDKs and HTTP clients, including Supabase, Firebase, Stripe, AWS SDK, Prisma, Axios, and Fetch, with statically recognized operations.
+- **Interactive Graph:** Pan and zoom across file nodes, select nodes or edges to highlight direct relationships, and center the view on a selected file.
 
-## Technology Stack
+## Tech Stack
 
-| Area | Tools |
-| --- | --- |
-| Frontend framework | Next.js App Router, React |
-| Programming language | TypeScript |
-| Styling & animation | Tailwind CSS, CSS Modules, GSAP |
-| Repository analysis | ts-morph and the TypeScript AST |
-| Graph visualization | React Flow (`@xyflow/react`), ELK.js |
-| Infrastructure & deployment | Node.js 24, Vercel, Vercel Analytics |
+- **Core:** Next.js App Router, React, TypeScript
+- **Styling & Animation:** Tailwind CSS, CSS Modules, GSAP
+- **Backend & Analysis:** Node.js, Worker Threads, ts-morph, TypeScript Compiler API
+- **Graph Visualization:** React Flow, ELK.js
+- **Integrations:** GitHub REST API, GitHub codeload, Vercel Analytics
+- **Tooling:** npm, ESLint, React Compiler
+
+## Technical Highlights
+
+- **Archive Processing Pipeline:** A Node.js stream pipeline decompresses GitHub branch archives and incrementally extracts selected text files and root alias configuration in memory before passing them to an analysis worker. See the [processing flow](arbor_flow.md).
+- **Shared AST Analysis:** A single in-memory ts-morph project supplies parsed source to dependency, classification, and service analyzers. A shared resolver combines repository paths with root tsconfig or jsconfig aliases to resolve internal references.
+- **Graph Layout and Routing:** Stable file paths identify nodes, and relationships are grouped by directed file pair. ELK supplies dependency ordering, followed by grid placement and custom orthogonal edge routing, with a vertical fallback layout.
+- **Progress and Recovery:** NDJSON records report server analysis stages, while the client reserves completion for graph initialization. If supplemental analysis fails, repository metadata, technology detection, and path-based classification remain available.
 
 ## Getting Started
 
-Install Node.js 24, npm and Git, then run:
+### Clone Repository
 
 ```bash
 git clone https://github.com/AmirtheAmir/arbor.git
 cd arbor
-npm install
-npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000).
-
-No API keys or environment file are required for public repositories. Optional archive deadlines use `ARBOR_ARCHIVE_TIMEOUT_MS` and `ARBOR_ARCHIVE_IDLE_TIMEOUT_MS`.
-
-For a production check:
+### Install Dependencies
 
 ```bash
-npm run lint
-npm run build
-npm start
+npm install
 ```
-
-On Vercel, use Node.js 24. Enable `supportsCancellation: true` for `src/app/api/analyze-modules/route.ts` in your local Vercel function configuration.
-
-## Usage
-
-1. Enter `github.com/owner/repository` after the fixed `https://` prefix and select **Visualize**.
-2. Review repository information, detected technologies and external services.
-3. Expand an entry point to see its type and route.
-4. Click a graph node or edge to highlight direct relationships. Hover a node for its full path.
-5. Drag the canvas to pan, scroll or pinch to zoom, and click the background to clear selection.
-
-Each node represents a file and its category. Directed connections represent imports, exports or asset references. Select **Clear** and confirm to start again.
-
-## Supported Repositories
-
-Arbor currently targets **public Next.js repositories**. It also recognizes many npm technologies and React bootstrap files, while framework-specific route detection focuses on Next.js.
-
-- **Source analysis:** JS, JSX, TS, TSX and their supported module variants.
-- **Resource analysis:** CSS, SCSS, Sass, Less, SVG, HTML, HTM and XHTML.
-- **Other files:** Can appear as categorized nodes or relationship targets; binary contents are not analyzed.
-
-Private repositories, runtime behavior and dynamically computed paths are not supported. Technology detection reads only the root manifest. Large repositories may exceed processing limits, and dense graphs can be slow in the browser.
-
-## Architecture
-
-`Repository URL → metadata, tree & root manifest → archive extraction → analysis worker → graph`
-
-The browser loads repository information and renders the graph. The Node.js API handles bounded downloads and delegates source analysis to a cancellable worker.
-
-See [arobr_flow.md](arobr_flow.md) for the processing flow, API structures and recovery paths.
 
 ## Security & Performance
 
@@ -103,22 +68,3 @@ IP limits are per instance and reset on restart. Outside Vercel, requests share 
 
 Repository metadata is fetched from GitHub in the browser; selected source text is processed on the server. The app also includes Vercel Analytics.
 
-## Roadmap
-
-Proposed improvements, with no release schedule:
-
-- More framework-specific route and entry-point support.
-- Bounded manifest downloads and better handling of dense graphs.
-- Consistent analysis of a single pinned commit.
-
-## Contributing
-
-Keep changes focused and follow the existing atoms, molecules and organisms structure. Include reproduction steps and describe how a change was checked.
-
-For bug reports, include a public repository URL, expected behavior and browser details. For feature requests, explain the use case. Run lint and a production build before submitting a change.
-
-## License & Credits
-
-No license file is currently included in this repository.
-
-Created by [AmirtheAmir](https://github.com/AmirtheAmir). Built with Next.js, React, Tailwind CSS, GSAP, ts-morph, React Flow and ELK.js, with repository data from GitHub.
