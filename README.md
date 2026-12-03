@@ -31,7 +31,7 @@ Analysis focuses on public Next.js projects and supported JavaScript, TypeScript
 
 ## Technical Highlights
 
-- **Archive Processing Pipeline:** A Node.js stream pipeline decompresses GitHub branch archives and incrementally extracts selected text files and root alias configuration in memory before passing them to an analysis worker. See the [processing flow](arbor_flow.md).
+- **Archive Processing Pipeline:** A Node.js stream pipeline decompresses GitHub branch archives and incrementally extracts selected text files and root alias configuration in memory before passing them to an analysis worker.
 - **Shared AST Analysis:** A single in-memory ts-morph project supplies parsed source to dependency, classification, and service analyzers. A shared resolver combines repository paths with root tsconfig or jsconfig aliases to resolve internal references.
 - **Graph Layout and Routing:** Stable file paths identify nodes, and relationships are grouped by directed file pair. ELK supplies dependency ordering, followed by grid placement and custom orthogonal edge routing, with a vertical fallback layout.
 - **Progress and Recovery:** NDJSON records report server analysis stages, while the client reserves completion for graph initialization. If supplemental analysis fails, repository metadata, technology detection, and path-based classification remain available.
@@ -64,7 +64,7 @@ Repository code is parsed as data and is never executed. Archive text is process
 | Requests per IP | 3 per rolling minute |
 | Active analyses | 1 per IP; 2 per server instance |
 
-IP limits are per instance and reset on restart. Outside Vercel, requests share a local quota bucket. Timeouts and cancellation bound server work; the flow guide lists all archive and worker limits.
+IP limits are per instance and reset on restart. Outside Vercel, requests share a local quota bucket. Timeouts and cancellation bound server work.
 
 Repository metadata is fetched from GitHub in the browser; selected source text is processed on the server. The app also includes Vercel Analytics.
 
